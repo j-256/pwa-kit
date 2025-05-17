@@ -305,6 +305,12 @@ const {handler} = runtime.createHandler(options, (app) => {
         })
     )
 
+    // Support bfcache
+    // app.use((req, res, next) => {
+    //     res.set('Cache-Control', 'no-cache, no-transform, must-revalidate')
+    //     next()
+    // })
+
     // Handle the redirect from SLAS as to avoid error
     app.get('/callback?*', (req, res) => {
         // This endpoint does nothing and is not expected to change
