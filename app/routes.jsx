@@ -55,6 +55,7 @@ const Wishlist = loadable(() => import('./pages/account/wishlist'), {
     fallback
 })
 const PageNotFound = loadable(() => import('./pages/page-not-found'))
+const Test = loadable(() => import('./pages/test'), {fallback})
 
 export const routes = [
     {
@@ -134,6 +135,11 @@ export const routes = [
     {
         path: '/store-locator',
         component: StoreLocator
+    },
+    {
+        path: '/test',
+        component: Test,
+        exact: true
     },
     {
         path: '*',
