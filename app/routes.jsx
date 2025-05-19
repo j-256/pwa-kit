@@ -56,6 +56,7 @@ const Wishlist = loadable(() => import('./pages/account/wishlist'), {
 })
 const PageNotFound = loadable(() => import('./pages/page-not-found'))
 const Test = loadable(() => import('./pages/test'), {fallback})
+const ProductSearch = loadable(() => import('./pages/product-search'), {fallback})
 
 export const routes = [
     {
@@ -139,6 +140,11 @@ export const routes = [
     {
         path: '/test',
         component: Test,
+        exact: true
+    },
+    {
+        path: '/product-search',
+        component: ProductSearch,
         exact: true
     },
     {
