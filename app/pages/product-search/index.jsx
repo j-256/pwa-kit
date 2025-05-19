@@ -3,10 +3,14 @@ import {Box, Heading, Text, SimpleGrid, Image, Skeleton, Spinner} from '@salesfo
 import {useProductSearch} from '@salesforce/commerce-sdk-react'
 import {useLocation} from 'react-router-dom'
 
+// How many products to show when no limit is specified in the query string
+const DEFAULT_LIMIT = 12
+
 const ProductSearchPage = () => {
     const location = useLocation()
     const params = new URLSearchParams(location.search)
     const q = params.get('q') || 'shirt'
+    const limit = Number(params.get('limit')) || DEFAULT_LIMIT
 
     const {
         data: searchResult,
@@ -16,23 +20,25 @@ const ProductSearchPage = () => {
     } = useProductSearch({
         parameters: {
             q,
-            limit: 12,
+            limit,
             allImages: true,
             allVariationProperties: true,
             expand: ['prices', 'images', 'variations', 'custom_properties']
         }
     })
     const products = searchResult?.hits || []
+    const resultCount = searchResult?.hits?.length || 0
+    const searchTotal = searchResult?.total || 0;
 
     return (
-        <Box maxW="900px" mx="auto" mt={10} p={6} borderWidth={1} borderRadius="lg" boxShadow="md">
-            <Heading as="h1" size="lg" mb={4}>Product Search</Heading>
+        <Box maxW="900px" mx="auto" mt={10} mb={10} p={6} borderWidth={1} borderRadius="lg" boxShadow="md">
+            <Heading as="h1" size="lg" mb={2}>Product Search</Heading>
             <Text mb={4} color="gray.600">
-                Showing results for: <b>{q}</b>
+                Showing <b>{resultCount}</b> of {searchTotal} results for "<b>{q}</b>"
             </Text>
             {isError && <Text color="red.500">Error: {error?.message || 'Failed to fetch products.'}</Text>}
             <SimpleGrid columns={{base: 1, sm: 2, md: 3}} spacing={6}>
-                {loading && Array.from({length: 6}).map((_, i) => (
+                {loading && Array(resultCount).map((_, i) => (
                     <Skeleton key={i} height="200px" />
                 ))}
                 {!loading && products.length === 0 && !isError && (
