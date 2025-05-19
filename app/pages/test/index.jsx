@@ -16,15 +16,13 @@ import {useProductSearch} from '@salesforce/commerce-sdk-react'
 
 const SLOW_REQUEST_DURATION = 3000
 
-// Constants for root category search
-const ROOT_CATEGORY_ID = 'root' // or use your actual root category ID if different
+const ROOT_CATEGORY_ID = 'root'
 const SEARCH_LIMIT = 10
 
 const TestPage = () => {
     const {search, pathname} = useLocation()
-    const intl = useIntl()
+    const {locale} = useIntl()
     const einstein = useEinstein()
-    const {locale} = intl
     const {site, locale: multiSiteLocale} = useMultiSite()
     const [loading, setLoading] = useState(false)
     const [slowResult, setSlowResult] = useState(null)
@@ -45,7 +43,7 @@ const TestPage = () => {
         }, SLOW_REQUEST_DURATION)
     }
 
-    // Always call useProductSearch with valid parameters, but don't run automatically
+    // Search for products using commerce-sdk-react
     const {
         data: searchResult,
         isFetching: isSearchFetching,
@@ -78,10 +76,10 @@ const TestPage = () => {
     ]
 
     return (
-        <Box maxW="600px" mx="auto" mt={10} p={6} borderWidth={1} borderRadius="lg" boxShadow="md">
+        <Box maxW="600px" mx="auto" mt={10} mb={10} p={6} borderWidth={1} borderRadius="lg" boxShadow="md">
             <Heading as="h1" size="lg" mb={4}>Test & Debug Page</Heading>
             <Text mb={4} color="gray.600">
-                This page is for debugging and development. You can pass an <ChakraCode>arg</ChakraCode> in the query string.
+                This page is for debugging and development. The <ChakraCode>arg</ChakraCode> query string parameter will be echoed back on this page.
             </Text>
             <Stack spacing={2} mb={6}>
                 {info.map((item, i) => (
