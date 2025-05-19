@@ -62,13 +62,13 @@ const TestPage = () => {
                 expand: ['prices', 'images', 'variations', 'custom_properties']
             }
         },
-        {enabled: false}
+        {enabled: false} // Do not run automatically
     )
 
-    // Handler to trigger expensive search
+    // Handler to trigger expensive search (refetch wrapper in this case)
     const handleExpensiveSearch = () => refetchSearch()
 
-    // Info data
+    // Print some basic info
     const info = [
         {label: 'Pathname', value: pathname},
         {label: 'Query arg', value: queryArg || <em>(none)</em>},
