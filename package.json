@@ -2,7 +2,7 @@
   "name": "j-pwa",
   "version": "0.0.1",
   "license": "See license in LICENSE",
-  "author": "cc-pwa-kit@salesforce.com",
+  "author": "james.klein@salesforce.com",
   "ccExtensibility": {
     "extendable": [
       "@salesforce/retail-react-app"
@@ -12,6 +12,7 @@
     "analyze-build": "cross-env MOBIFY_ANALYZE=true npm run build",
     "build": "npm run build-translations && pwa-kit-dev build",
     "build-map": "cross-env PWA_KIT_SSR_SOURCE_MAP=true npm run build",
+    "build-map-nt": "cross-env PWA_KIT_SSR_SOURCE_MAP=true pwa-kit-dev build",
     "build-nt": "pwa-kit-dev build",
     "build-start": "pwa-kit-dev build && npm run start",
     "build-translations": "npm run extract-default-translations && npm run compile-translations && npm run compile-translations:pseudo",
