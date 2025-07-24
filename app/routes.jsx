@@ -48,6 +48,7 @@ const PageNotFound = loadable(() => import('./pages/page-not-found'))
 
 const Test = loadable(() => import('./pages/test'), {fallback})
 const ProductSearch = loadable(() => import('./pages/product-search'), {fallback})
+const PageViewer = loadable(() => import('./pages/page-viewer'), {fallback})
 
 export const routes = [
     {
@@ -136,6 +137,11 @@ export const routes = [
     {
         path: '/product-search',
         component: ProductSearch,
+        exact: true
+    },
+    {
+        path: '/page-viewer/:pageId',
+        component: PageViewer,
         exact: true
     },
     {
