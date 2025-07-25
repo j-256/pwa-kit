@@ -10,9 +10,9 @@ import {
     Button
 } from '@salesforce/retail-react-app/app/components/shared/ui'
 import {Code as ChakraCode} from '@chakra-ui/react'
-import useEinstein from '@salesforce/retail-react-app/app/hooks/use-einstein'
+//import useEinstein from '@salesforce/retail-react-app/app/hooks/use-einstein'
 import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
-import {useProductSearch} from '@salesforce/commerce-sdk-react'
+import {useProductSearch, useDNT} from '@salesforce/commerce-sdk-react'
 
 const SLOW_REQUEST_DURATION = 3000
 
@@ -22,10 +22,19 @@ const SEARCH_LIMIT = 10
 const TestPage = () => {
     const {search, pathname} = useLocation()
     const {locale} = useIntl()
-    const einstein = useEinstein()
+    //const einstein = useEinstein()
     const {site, locale: multiSiteLocale} = useMultiSite()
-    const [loading, setLoading] = useState(false)
+    const [slowReqLoading, setSlowReqLoading] = useState(false)
     const [slowResult, setSlowResult] = useState(null)
+
+    // DNT (Do Not Track)
+    const {selectedDnt, effectiveDnt, updateDnt} = useDNT()
+    const [dntLoading, setDntLoading] = useState(false)
+    const handleSetDnt = async (value) => {
+        setDntLoading(true)
+        await updateDnt(value)
+        setDntLoading(false)
+    }
 
     // Parse query string
     const queryArg = useMemo(() => {
@@ -35,11 +44,11 @@ const TestPage = () => {
 
     // Simulate a slow request
     const handleSlowRequest = () => {
-        setLoading(true)
+        setSlowReqLoading(true)
         setSlowResult(null)
         setTimeout(() => {
             setSlowResult('This is the result of a simulated slow request.')
-            setLoading(false)
+            setSlowReqLoading(false)
         }, SLOW_REQUEST_DURATION)
     }
 
@@ -71,8 +80,10 @@ const TestPage = () => {
         {label: 'Pathname', value: pathname},
         {label: 'Query arg', value: queryArg || <em>(none)</em>},
         {label: 'Active locale', value: multiSiteLocale?.id || locale},
-        {label: 'Active currency', value: multiSiteLocale?.preferredCurrency || site?.defaultCurrency || '(unknown)'},
-        {label: 'Site ID', value: site?.id || '(none)'},
+        {label: 'Active currency', value: multiSiteLocale?.preferredCurrency || site?.defaultCurrency || <em>(unknown)</em>},
+        {label: 'Site ID', value: site?.id || <em>(none)</em>},
+        {label: 'DNT Selected', value: typeof selectedDnt === 'boolean' ? selectedDnt.toString() : <em>(unset)</em>},
+        {label: 'DNT Effective', value: typeof effectiveDnt === 'boolean' ? effectiveDnt.toString() : <em>(unset)</em>}
     ]
 
     return (
@@ -90,11 +101,22 @@ const TestPage = () => {
                 ))}
             </Stack>
             <Box mb={4}>
-                <Button onClick={handleSlowRequest} isLoading={loading} loadingText="Loading...">
+                <Text fontWeight="bold" mb={2}>DNT Controls:</Text>
+                <Stack direction="row" spacing={3}>
+                    <Button onClick={() => handleSetDnt(true)} isLoading={dntLoading} colorScheme="green">
+                        Set DNT: true
+                    </Button>
+                    <Button onClick={() => handleSetDnt(false)} isLoading={dntLoading} colorScheme="red">
+                        Set DNT: false
+                    </Button>
+                </Stack>
+            </Box>
+            <Box mb={4}>
+                <Button onClick={handleSlowRequest} isLoading={slowReqLoading} loadingText="Loading...">
                     Simulate Slow Request
                 </Button>
                 <Box mt={3}>
-                    {loading && <Skeleton height="20px" width="100%" />}
+                    {slowReqLoading && <Skeleton height="20px" width="100%" />}
                     {slowResult && <Text color="green.600">{slowResult}</Text>}
                 </Box>
             </Box>
