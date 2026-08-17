@@ -292,6 +292,7 @@ const {handler} = runtime.createHandler(options, (app) => {
                         // Default source for product images - replace with your CDN
                         '*.commercecloud.salesforce.com',
                         '*.mobify-storefront.com',
+                        '*.exp-delivery.com',
                         config.custom.imageHost
                     ],
                     'script-src': [
