@@ -28,13 +28,15 @@ jest.mock('@salesforce/retail-react-app/app/components/shared/ui', () => {
 })
 
 test('Renders links and images', () => {
-    const {getAllByRole} = renderWithProviders(<ProductTile product={mockProductSearchItem} />)
+    const {getAllByRole, getByTestId} = renderWithProviders(
+        <ProductTile product={mockProductSearchItem} />
+    )
 
     const link = getAllByRole('link')
-    const img = getAllByRole('img')
+    const img = getByTestId('product-tile-image').querySelector('img')
 
     expect(link).toBeDefined()
-    expect(img).toBeDefined()
+    expect(img).toBeInTheDocument()
 })
 
 test('Renders Skeleton', () => {
