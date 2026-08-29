@@ -8,9 +8,35 @@ updates:
       time: "03:00"
       timezone: "America/Chicago"
     groups:
-      all-dependencies:
+      routine-updates:
+        applies-to: "version-updates"
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "@chakra-ui/react"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "@tanstack/react-query"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "@tanstack/react-query-devtools"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "msw"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "react"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "react-dom"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "react-router-dom"
+        update-types:
+          - "version-update:semver-major"
     commit-message:
       prefix: "chore"
       include: "scope"
