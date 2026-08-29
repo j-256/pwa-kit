@@ -9,7 +9,7 @@
 // fetch polyfill can be removed when node 16 is no longer supported
 require('cross-fetch/polyfill')
 require('raf/polyfill') // fix requestAnimationFrame issue with polyfill
-require('@testing-library/jest-dom/extend-expect')
+require('@testing-library/jest-dom')
 const mockConfig = require('@salesforce/retail-react-app/config/mocks/default')
 const {configure: configureTestingLibrary} = require('@testing-library/react')
 const {Crypto} = require('@peculiar/webcrypto')
