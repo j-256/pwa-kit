@@ -7,9 +7,16 @@
 
 const path = require('path')
 const base = require('@salesforce/pwa-kit-dev/configs/jest/jest.config.js')
+const QUERY_STRING_ESM_PACKAGES = [
+    'decode-uri-component',
+    'filter-obj',
+    'query-string',
+    'split-on-first'
+].join('|')
 
 module.exports = {
     ...base,
+    transformIgnorePatterns: [`/node_modules/(?!(${QUERY_STRING_ESM_PACKAGES})/)`],
     moduleNameMapper: {
         ...base.moduleNameMapper,
         '^react$': '<rootDir>/node_modules/react/index.js',
