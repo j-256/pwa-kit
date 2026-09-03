@@ -1,6 +1,7 @@
 {
   "name": "j-pwa",
   "version": "0.0.1",
+  "packageManager": "npm@11.19.0",
   "license": "See license in LICENSE",
   "author": "james.klein@salesforce.com",
   "ccExtensibility": {
@@ -45,7 +46,7 @@
     "@chakra-ui/system": "^2.6.2",
     "@emotion/react": "^11.10.6",
     "@emotion/styled": "^11.10.6",
-    "@formatjs/cli": "6.16.20",
+    "@formatjs/cli": "6.16.22",
     "@loadable/component": "^5.15.3",
     "@peculiar/webcrypto": "^1.4.2",
     "@salesforce/commerce-sdk-react": "5.4.0",
@@ -92,8 +93,9 @@
   },
   "overrides": {
     "@salesforce/mrt-utilities": {
+      ".": "0.2.2",
       "http-proxy-middleware": "3.0.7",
-      "qs": "6.15.3"
+      "qs": "6.16.0"
     },
     "@salesforce/pwa-kit-dev": {
       "compression": "1.8.1"
@@ -102,6 +104,12 @@
       "react": "^18.2.0",
       "react-dom": "^18.2.0",
       "react-router": "^5.3.4"
+    },
+    "body-parser": {
+      "qs": "6.16.0"
+    },
+    "express": {
+      "qs": "6.16.0"
     },
     "micromatch@<=4.0.7": "4.0.8",
     "minimatch@<=3.1.3": "3.1.5",
@@ -116,8 +124,23 @@
     "uuid@<11.1.1": "11.1.1"
   },
   "engines": {
-    "node": "^18.0.0 || ^20.0.0 || ^22.0.0 || ^24.0.0",
-    "npm": "^9.0.0 || ^10.0.0 || ^11.0.0"
+    "node": "^22.9.0 || ^24.0.0",
+    "npm": "^11.19.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^22.9.0 || ^24.0.0",
+      "onFail": "error"
+    }
+  },
+  "allowScripts": {
+    "core-js": false,
+    "core-js-pure": false,
+    "es5-ext": false,
+    "fsevents": false,
+    "full-icu": false,
+    "msw": false
   },
   "bundlesize": [
     {
