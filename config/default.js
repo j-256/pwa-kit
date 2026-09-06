@@ -95,13 +95,7 @@ module.exports = {
     ssrOnly: ['ssr.js', 'ssr.js.map', 'node_modules/**/*.*'],
     // This list determines which files are available to the server-side rendering system
     // and available through the /mobify/bundle/ path.
-    ssrShared: [
-        'static/ico/favicon.ico',
-        'static/robots.txt',
-        '**/*.js',
-        '**/*.js.map',
-        '**/*.json'
-    ],
+    ssrShared: ['static/ico/favicon.ico', '**/*.js', '**/*.js.map', '**/*.json'],
     // Additional parameters that configure Express app behavior.
     ssrParameters: {
         ssrFunctionNodeVersion: '22.x',
