@@ -1,3 +1,8 @@
 .DS_Store
 build
 node_modules
+
+# Local dev env files (see .env.example)
+.env
+.env.*
+!.env.example
