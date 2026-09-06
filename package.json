@@ -89,7 +89,9 @@
     "react-router-dom": "^5.3.4"
   },
   "devDependencies": {
-    "cross-env": "^5.2.1"
+    "cross-env": "^5.2.1",
+    "dotenv": "^17.4.2",
+    "dotenv-expand": "^1000.0.0"
   },
   "overrides": {
     "@salesforce/mrt-utilities": {
