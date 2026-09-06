@@ -8,6 +8,10 @@
 const sites = require('./sites.js')
 module.exports = {
     app: {
+        // This is a private SLAS client environment, so PWA_KIT_SLAS_CLIENT_SECRET
+        // must be set (on its MRT environment, and locally for dev). ssr.js defaults
+        // this to false, so each private-client environment opts in explicitly here
+        useSLASPrivateClient: true,
         // Customize settings for your url
         url: {
             // Determine where the siteRef is located. Valid values include 'path|query_param|none'. Defaults to: 'none'
