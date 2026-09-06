@@ -61,6 +61,10 @@ The shopper login SDK caches its SLAS access and refresh tokens in the browser k
 
 To recover, clear site data for `http://localhost:3000` (DevTools > Application > Clear site data) and reload, which mints a fresh token for the current instance; using a separate browser profile per instance avoids the collision entirely. A `403` here means a valid token aimed at the wrong instance, which is distinct from a `401`, which means a genuine authentication failure worth investigating on its own.
 
+## Checking deployment status
+
+After pushing a bundle to Managed Runtime, check a target's current deployment state with `npm run deploy-status -- <target>` (e.g. `npm run deploy-status -- sbx`). It prints the Managed Runtime state (`ACTIVE` once live) and reads the same `~/.mobify` credentials as `npm run save-credentials` / `npm run push`.
+
 ## Localization
 
 See the [Localization README.md](./translations/README.md) for important setup instructions for localization.
