@@ -7,16 +7,33 @@
 
 const path = require('path')
 const base = require('@salesforce/pwa-kit-dev/configs/jest/jest.config.js')
-const QUERY_STRING_ESM_PACKAGES = [
+const ESM_PACKAGES = [
+    '@formatjs',
     'decode-uri-component',
     'filter-obj',
+    'intl-messageformat',
+    'nanoid',
     'query-string',
+    'react-intl',
     'split-on-first'
 ].join('|')
+const ESM_NODE_MODULE_PATTERN = `^.+/node_modules/(${ESM_PACKAGES})/.+\\.js$`
+const ESM_NODE_MODULE_TRANSFORM = [
+    require.resolve('babel-jest'),
+    {
+        babelrc: false,
+        configFile: false,
+        presets: [[require.resolve('@babel/preset-env'), {targets: {node: '18'}}]]
+    }
+]
 
 module.exports = {
     ...base,
-    transformIgnorePatterns: [`/node_modules/(?!(${QUERY_STRING_ESM_PACKAGES})/)`],
+    transform: {
+        [ESM_NODE_MODULE_PATTERN]: ESM_NODE_MODULE_TRANSFORM,
+        ...base.transform
+    },
+    transformIgnorePatterns: [`/node_modules/(?!(${ESM_PACKAGES})/)`],
     moduleNameMapper: {
         ...base.moduleNameMapper,
         '^react$': '<rootDir>/node_modules/react/index.js',
