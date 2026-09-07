@@ -19,13 +19,28 @@ const {spawnSync} = require('child_process')
 
 require('../config/load-env').loadEnv()
 
-const bin = path.join(__dirname, '..', 'node_modules', '.bin', 'pwa-kit-dev')
-const result = spawnSync(bin, ['start', ...process.argv.slice(2)], {
-    stdio: 'inherit',
-    env: process.env
-})
-if (result.error) {
-    console.error(`dev-start: failed to launch pwa-kit-dev: ${result.error.message}`)
-    process.exit(1)
+const CLI_PATH = path.join(
+    __dirname,
+    '..',
+    'node_modules',
+    '@salesforce',
+    'pwa-kit-dev',
+    'bin',
+    'pwa-kit-dev.js'
+)
+
+function main() {
+    const result = spawnSync(process.execPath, [CLI_PATH, 'start', ...process.argv.slice(2)], {
+        stdio: 'inherit',
+        env: process.env
+    })
+    if (result.error) {
+        console.error(`dev-start: failed to launch pwa-kit-dev: ${result.error.message}`)
+        process.exit(1)
+    }
+    process.exit(result.status == null ? 1 : result.status)
 }
-process.exit(result.status == null ? 1 : result.status)
+
+if (require.main === module) main()
+
+module.exports = {CLI_PATH}
