@@ -66,7 +66,7 @@
     "base64-arraybuffer": "^0.2.0",
     "bundlesize2": "^0.0.35",
     "card-validator": "^10.0.4",
-    "cross-env": "^5.2.1",
+    "cross-env": "^10.1.0",
     "cross-fetch": "^4.1.0",
     "focus-visible": "^5.2.0",
     "framer-motion": "^13.1.1",
@@ -92,7 +92,7 @@
     "react-router-dom": "^5.3.4"
   },
   "devDependencies": {
-    "cross-env": "^5.2.1",
+    "cross-env": "^10.1.0",
     "dotenv": "^17.4.2",
     "dotenv-expand": "^1000.0.0"
   },
