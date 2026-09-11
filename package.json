@@ -63,7 +63,7 @@
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.4.3",
     "babel-plugin-module-resolver": "5.0.3",
-    "base64-arraybuffer": "^0.2.0",
+    "base64-arraybuffer": "^1.0.2",
     "bundlesize2": "^0.0.35",
     "card-validator": "^10.0.4",
     "cross-env": "^5.2.1",
