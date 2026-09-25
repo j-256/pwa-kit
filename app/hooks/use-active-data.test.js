@@ -94,7 +94,7 @@ describe('Test active data', () => {
         constants.ACTIVE_DATA_ENABLED = true
         await activeDataApi.trackPage('test-site-id', 'en-US', 'USD')
         expect(dw.__dwAnalytics.getTracker).toHaveBeenCalledWith(
-            '/mobify/proxy/ocapi/on/demandware.store/Sites-test-site-id-Site/en-US/__Analytics-Start'
+            '/mobify/proxy/b2c/on/demandware.store/Sites-test-site-id-Site/en-US/__Analytics-Start'
         )
     })
 
