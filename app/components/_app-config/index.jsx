@@ -19,7 +19,10 @@ import {
     resolveLocaleFromUrl
 } from '@salesforce/retail-react-app/app/utils/site-utils'
 import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
-import {proxyBasePath} from '@salesforce/pwa-kit-runtime/utils/ssr-namespace-paths'
+import {
+    slasPrivateProxyPath,
+    getEnvBasePath
+} from '@salesforce/pwa-kit-runtime/utils/ssr-namespace-paths'
 import {createUrlTemplate} from '@salesforce/retail-react-app/app/utils/url'
 import createLogger from '@salesforce/pwa-kit-runtime/utils/logger-factory'
 
@@ -66,6 +69,10 @@ const AppConfig = ({children, locals = {}}) => {
             // Set 'enablePWAKitPrivateClient' to true use SLAS private client login flows.
             // Make sure to also enable useSLASPrivateClient in ssr.js when enabling this setting.
             enablePWAKitPrivateClient={true}
+            // Required when enablePWAKitPrivateClient is true: same-origin endpoint that
+            // injects the SLAS secret. Without it the SDK calls SLAS directly and auth fails.
+            // getEnvBasePath() keeps it correct under an MRT env base path (empty in dev)
+            privateClientProxyEndpoint={`${appOrigin}${getEnvBasePath()}${slasPrivateProxyPath}`}
         >
             <MultiSiteProvider site={locals.site} locale={locals.locale} buildUrl={locals.buildUrl}>
                 <ChakraProvider theme={theme}>{children}</ChakraProvider>
