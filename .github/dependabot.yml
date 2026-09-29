@@ -7,6 +7,11 @@ updates:
       day: "friday"
       time: "03:00"
       timezone: "America/Chicago"
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 7
     groups:
       testing-library-updates:
         applies-to: "version-updates"

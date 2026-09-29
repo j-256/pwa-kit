@@ -61,8 +61,9 @@ const registeredUserPayload = {
     iat: 1678834301,
     jti: 'C2C4856201860-18906789034805832570666542'
 }
-export const guestToken = jwt.sign(guestPayload, 'secret')
-export const registerUserToken = jwt.sign(registeredUserPayload, 'secret')
+const TEST_JWT_SECRET = 'secret'
+export const guestToken = jwt.sign(guestPayload, TEST_JWT_SECRET) // nosemgrep: javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret -- Synthetic test token
+export const registerUserToken = jwt.sign(registeredUserPayload, TEST_JWT_SECRET) // nosemgrep: javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret -- Synthetic test token
 export const DEFAULT_LOCALE = 'en-GB'
 export const DEFAULT_CURRENCY = 'GBP'
 export const SUPPORTED_LOCALES = [
