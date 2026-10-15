@@ -103,7 +103,7 @@
       "qs": "6.16.0"
     },
     "@salesforce/pwa-kit-dev": {
-      "compression": "1.8.1",
+      "compression": "1.8.2",
       "webpack-dev-middleware": "7.4.6"
     },
     "@salesforce/storefront-next-runtime": {
