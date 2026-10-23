@@ -49,7 +49,7 @@
     "@chakra-ui/system": "^2.6.2",
     "@emotion/react": "^11.10.6",
     "@emotion/styled": "^11.10.6",
-    "@formatjs/cli": "6.16.33",
+    "@formatjs/cli": "6.16.34",
     "@loadable/component": "^5.15.3",
     "@peculiar/webcrypto": "^1.4.2",
     "@salesforce/commerce-sdk-react": "5.5.0",
@@ -87,8 +87,8 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-helmet": "^6.1.0",
-    "react-hook-form": "^7.89.0",
-    "react-intl": "^12.0.2",
+    "react-hook-form": "^7.90.0",
+    "react-intl": "^12.1.4",
     "react-router-dom": "^5.3.4"
   },
   "devDependencies": {
