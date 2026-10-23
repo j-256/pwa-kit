@@ -61,7 +61,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.4.3",
+    "@testing-library/user-event": "^14.6.8",
     "babel-plugin-module-resolver": "5.0.3",
     "base64-arraybuffer": "^1.0.2",
     "bundlesize2": "^0.0.35",
