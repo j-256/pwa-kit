@@ -10,6 +10,7 @@ import {
 } from '@salesforce/retail-react-app/app/components/shared/ui'
 import {useProductSearch} from '@salesforce/commerce-sdk-react'
 import {useLocation} from 'react-router-dom'
+import {isHydrated} from '../../utils/utils'
 
 // How many products to show when no limit is specified in the query string
 const DEFAULT_LIMIT = 12
@@ -37,6 +38,7 @@ const ProductSearchPage = () => {
     const products = searchResult?.hits || []
     const resultCount = searchResult?.hits?.length || 0
     const searchTotal = searchResult?.total || 0
+    const hydrated = isHydrated()
 
     return (
         <Box
@@ -55,12 +57,18 @@ const ProductSearchPage = () => {
             <Text mb={4} color="gray.600">
                 Showing <b>{resultCount}</b> of {searchTotal} results for &quot;<b>{q}</b>&quot;
             </Text>
-            {isError && (
+            {hydrated && isError && (
                 <Text color="red.500">Error: {error?.message || 'Failed to fetch products.'}</Text>
             )}
             <SimpleGrid columns={{base: 1, sm: 2, md: 3}} spacing={6}>
-                {loading && Array(resultCount).map((_, i) => <Skeleton key={i} height="200px" />)}
-                {!loading && products.length === 0 && !isError && <Text>No products found.</Text>}
+                {hydrated &&
+                    loading &&
+                    Array.from({length: Math.min(limit, DEFAULT_LIMIT)}, (_, index) => (
+                        <Skeleton key={index} height="200px" />
+                    ))}
+                {hydrated && !loading && products.length === 0 && !isError && (
+                    <Text>No products found.</Text>
+                )}
                 {products.map((product) => (
                     <Box
                         key={product.productId}
