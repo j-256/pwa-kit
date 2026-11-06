@@ -69,7 +69,7 @@
     "cross-env": "^10.1.0",
     "cross-fetch": "^4.1.0",
     "focus-visible": "^5.2.0",
-    "framer-motion": "^13.4.3",
+    "framer-motion": "^14.0.0",
     "full-icu": "^1.5.0",
     "helmet": "^8.3.0",
     "jest-fetch-mock": "^4.2.0",
