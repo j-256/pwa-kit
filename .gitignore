@@ -7,3 +7,9 @@ node_modules
 .env
 .env.*
 !.env.example
+
+# B2C CLI connections and client certificates
+dw.json
+dw.*.json
+*.p12
+*.pfx
