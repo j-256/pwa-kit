@@ -13,32 +13,32 @@ import {
     SimpleGrid,
     useMultiStyleConfig,
     Select as ChakraSelect,
-    Heading,
-    Input,
-    InputGroup,
-    InputRightElement,
     createStylesContext,
-    Button,
     FormControl
 } from '@salesforce/retail-react-app/app/components/shared/ui'
 import {useIntl} from 'react-intl'
 
 import LinksList from '@salesforce/retail-react-app/app/components/links-list'
-import SocialIcons from '@salesforce/retail-react-app/app/components/social-icons'
+import SubscribeMarketingConsent from '@salesforce/retail-react-app/app/components/subscription'
 import {HideOnDesktop, HideOnMobile} from '@salesforce/retail-react-app/app/components/responsive'
 import {getPathWithLocale} from '@salesforce/retail-react-app/app/utils/url'
+import {getRouterBasePath} from '@salesforce/pwa-kit-react-sdk/ssr/universal/utils'
 import LocaleText from '@salesforce/retail-react-app/app/components/locale-text'
 import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
 import styled from '@emotion/styled'
 import {STORE_LOCATOR_IS_ENABLED} from '@salesforce/retail-react-app/app/constants'
+import {CONSENT_TAGS} from '@salesforce/retail-react-app/app/constants/marketing-consent'
+import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
 
-const [StylesProvider, useStyles] = createStylesContext('Footer')
+const [StylesProvider] = createStylesContext('Footer')
 const Footer = ({...otherProps}) => {
     const styles = useMultiStyleConfig('Footer')
     const intl = useIntl()
     const [locale, setLocale] = useState(intl.locale)
     const {site, buildUrl} = useMultiSite()
     const {l10n} = site
+    const storeLocatorEnabled = getConfig()?.app?.storeLocatorEnabled ?? STORE_LOCATOR_IS_ENABLED
+    const guestOrderLookupEnabled = getConfig()?.app?.guestOrderLookup?.enabled
     const supportedLocaleIds = l10n?.supportedLocales.map((locale) => locale.id)
     const showLocaleSelector = supportedLocaleIds?.length > 1
 
@@ -51,12 +51,20 @@ const Footer = ({...otherProps}) => {
     })
     const makeOurCompanyLinks = () => {
         const links = []
-        if (STORE_LOCATOR_IS_ENABLED)
+        if (storeLocatorEnabled)
             links.push({
                 href: '/store-locator',
                 text: intl.formatMessage({
                     id: 'footer.link.store_locator',
                     defaultMessage: 'Store Locator'
+                })
+            })
+        if (guestOrderLookupEnabled)
+            links.push({
+                href: '/order-lookup',
+                text: intl.formatMessage({
+                    id: 'footer.link.order_lookup',
+                    defaultMessage: 'Order Lookup'
                 })
             })
         links.push({
@@ -106,13 +114,6 @@ const Footer = ({...otherProps}) => {
                                     {
                                         href: '/',
                                         text: intl.formatMessage({
-                                            id: 'footer.link.order_status',
-                                            defaultMessage: 'Order Status'
-                                        })
-                                    },
-                                    {
-                                        href: '/',
-                                        text: intl.formatMessage({
                                             id: 'footer.link.signin_create_account',
                                             defaultMessage: 'Sign in or create account'
                                         })
@@ -127,13 +128,13 @@ const Footer = ({...otherProps}) => {
                                 links={makeOurCompanyLinks()}
                             />
                             <Box>
-                                <Subscribe />
+                                <SubscribeMarketingConsent tag={CONSENT_TAGS.EMAIL_CAPTURE} />
                             </Box>
                         </SimpleGrid>
                     </HideOnMobile>
 
                     <HideOnDesktop>
-                        <Subscribe />
+                        <SubscribeMarketingConsent tag={CONSENT_TAGS.EMAIL_CAPTURE} />
                     </HideOnDesktop>
 
                     {showLocaleSelector && (
@@ -153,10 +154,14 @@ const Footer = ({...otherProps}) => {
                                         const newUrl = getPathWithLocale(target.value, buildUrl, {
                                             disallowParams: ['refine']
                                         })
-
-                                        window.location = newUrl
+                                        const basePath = getRouterBasePath()
+                                        window.location = basePath ? `${basePath}${newUrl}` : newUrl
                                     }}
                                     variant="filled"
+                                    aria-label={intl.formatMessage({
+                                        id: 'footer.locale_selector.assistive_msg',
+                                        defaultMessage: 'Select Language'
+                                    })}
                                     {...styles.localeDropdown}
                                 >
                                     {supportedLocaleIds.map((locale) => (
@@ -195,47 +200,6 @@ const Footer = ({...otherProps}) => {
 }
 
 export default Footer
-
-const Subscribe = ({...otherProps}) => {
-    const styles = useStyles()
-    const intl = useIntl()
-    return (
-        <Box {...styles.subscribe} {...otherProps}>
-            <Heading as="h1" {...styles.subscribeHeading}>
-                {intl.formatMessage({
-                    id: 'footer.subscribe.heading.first_to_know',
-                    defaultMessage: 'Be the first to know'
-                })}
-            </Heading>
-            <Text {...styles.subscribeMessage}>
-                {intl.formatMessage({
-                    id: 'footer.subscribe.description.sign_up',
-                    defaultMessage: 'Sign up to stay in the loop about the hottest deals'
-                })}
-            </Text>
-
-            <Box>
-                <InputGroup>
-                    {/* Had to swap the following InputRightElement and Input
-                        to avoid the hydration error due to mismatched html between server and client side.
-                        This is a workaround for Lastpass plugin that automatically injects its icon for input fields.
-                    */}
-                    <InputRightElement {...styles.subscribeButtonContainer}>
-                        <Button variant="footer">
-                            {intl.formatMessage({
-                                id: 'footer.subscribe.button.sign_up',
-                                defaultMessage: 'Sign Up'
-                            })}
-                        </Button>
-                    </InputRightElement>
-                    <Input type="email" placeholder="you@email.com" {...styles.subscribeField} />
-                </InputGroup>
-            </Box>
-
-            <SocialIcons variant="flex-start" pinterestInnerColor="black" {...styles.socialIcons} />
-        </Box>
-    )
-}
 
 const LegalLinks = ({variant}) => {
     const intl = useIntl()

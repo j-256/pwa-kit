@@ -12,20 +12,17 @@ import {Button, Divider, Stack, Text} from '@salesforce/retail-react-app/app/com
 import LoginFields from '@salesforce/retail-react-app/app/components/forms/login-fields'
 import StandardLogin from '@salesforce/retail-react-app/app/components/standard-login'
 import SocialLogin from '@salesforce/retail-react-app/app/components/social-login'
-import {LOGIN_TYPES} from '@salesforce/retail-react-app/app/constants'
 
 const PasswordlessLogin = ({
     form,
     handleForgotPasswordClick,
     handlePasswordlessLoginClick,
     isSocialEnabled = false,
-    idps = [],
-    setLoginType
+    idps = []
 }) => {
     const [showPasswordView, setShowPasswordView] = useState(false)
 
     const handlePasswordButton = async (e) => {
-        setLoginType(LOGIN_TYPES.PASSWORD)
         const isValid = await form.trigger()
         // Manually trigger the browser native form validations
         const domForm = e.target.closest('form')
@@ -38,8 +35,7 @@ const PasswordlessLogin = ({
 
     return (
         <>
-            {((!form.formState.isSubmitSuccessful && !showPasswordView) ||
-                form.formState.errors.email) && (
+            {(!showPasswordView || form.formState.errors.email) && (
                 <Stack spacing={6} paddingLeft={4} paddingRight={4}>
                     <LoginFields
                         form={form}
@@ -48,14 +44,14 @@ const PasswordlessLogin = ({
                     />
                     <Button
                         type="submit"
-                        onClick={() => {
-                            handlePasswordlessLoginClick()
+                        onClick={(e) => {
+                            handlePasswordlessLoginClick(e)
                             form.clearErrors('global')
                         }}
                         isLoading={form.formState.isSubmitting}
                     >
                         <FormattedMessage
-                            defaultMessage="Continue Securely"
+                            defaultMessage="Continue"
                             id="login_form.button.continue_securely"
                         />
                     </Button>
@@ -82,16 +78,14 @@ const PasswordlessLogin = ({
                     </Stack>
                 </Stack>
             )}
-            {!form.formState.isSubmitSuccessful &&
-                showPasswordView &&
-                !form.formState.errors.email && (
-                    <StandardLogin
-                        form={form}
-                        handleForgotPasswordClick={handleForgotPasswordClick}
-                        setShowPasswordView={setShowPasswordView}
-                        hideEmail={true}
-                    />
-                )}
+            {showPasswordView && !form.formState.errors.email && (
+                <StandardLogin
+                    form={form}
+                    handleForgotPasswordClick={handleForgotPasswordClick}
+                    setShowPasswordView={setShowPasswordView}
+                    hideEmail={true}
+                />
+            )}
         </>
     )
 }

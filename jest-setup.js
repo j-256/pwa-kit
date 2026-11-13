@@ -6,6 +6,7 @@
  */
 /* eslint-env jest */
 /* eslint-disable @typescript-eslint/no-var-requires */
+
 // fetch polyfill can be removed when node 16 is no longer supported
 require('cross-fetch/polyfill')
 require('raf/polyfill') // fix requestAnimationFrame issue with polyfill
@@ -50,6 +51,12 @@ export const setupMockServer = () => {
         rest.get('*/customers/:customerId/baskets', (req, res, ctx) =>
             res(ctx.delay(0), ctx.status(200), ctx.json(mockCustomerBaskets))
         ),
+        rest.get('*/shopper-context/:usid', (req, res, ctx) =>
+            res(ctx.delay(0), ctx.status(200), ctx.json({}))
+        ),
+        rest.get('*/shopper-experience/*', (req, res, ctx) =>
+            res(ctx.delay(0), ctx.status(200), ctx.json({}))
+        ),
         rest.post('*/sessions', (req, res, ctx) => res(ctx.delay(0), ctx.status(200))),
         rest.post('*/oauth2/token', (req, res, ctx) =>
             res(
@@ -86,14 +93,37 @@ export const setupMockServer = () => {
         }),
         rest.post('*/v3/personalization/recs/EinsteinTestSite/*', (req, res, ctx) => {
             return res(ctx.delay(0), ctx.status(200), ctx.json({}))
+        }),
+        // Mock Data Cloud API
+        rest.post('*.c360a.salesforce.com/web/events/*', (req, res, ctx) => {
+            return res(ctx.delay(0), ctx.status(204), ctx.json({}))
+        }),
+        // Mock Salesforce Payments metadata
+        rest.get('*/payment-metadata', (req, res, ctx) => {
+            return res(ctx.delay(0), ctx.status(200), ctx.json({}))
+        }),
+        rest.get('*/configuration/shopper-configurations/*', (req, res, ctx) => {
+            return res(ctx.delay(0), ctx.status(200), ctx.json({}))
         })
     )
 }
+
+// Track unhandled requests we've already reported so a single unmocked endpoint
+// hit hundreds of times in one test file logs once, not once per request. This
+// preserves the diagnostic signal (which endpoints are unmocked) without flooding
+// CI logs. Keyed on method + origin + pathname (query string stripped so param
+// variations collapse to one entry).
+const reportedUnhandledRequests = new Set()
 
 beforeAll(() => {
     global.server = setupMockServer()
     global.server.listen({
         onUnhandledRequest(req) {
+            const key = `${req.method} ${req.url.origin}${req.url.pathname}`
+            if (reportedUnhandledRequests.has(key)) {
+                return
+            }
+            reportedUnhandledRequests.add(key)
             console.error('Found an unhandled %s request to %s', req.method, req.url.href)
         }
     })

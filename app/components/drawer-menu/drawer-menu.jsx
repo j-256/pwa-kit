@@ -54,12 +54,15 @@ import {
 // Others
 import {noop} from '@salesforce/retail-react-app/app/utils/utils'
 import {getPathWithLocale, categoryUrlBuilder} from '@salesforce/retail-react-app/app/utils/url'
+import {getRouterBasePath} from '@salesforce/pwa-kit-react-sdk/ssr/universal/utils'
 import LoadingSpinner from '@salesforce/retail-react-app/app/components/loading-spinner'
 
 import useNavigation from '@salesforce/retail-react-app/app/hooks/use-navigation'
 import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
 
 import {STORE_LOCATOR_IS_ENABLED} from '@salesforce/retail-react-app/app/constants'
+import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
+import {clearRememberedAuthEmails} from '@salesforce/retail-react-app/app/utils/auth-utils'
 // The FONT_SIZES and FONT_WEIGHTS constants are used to control the styling for
 // the accordion buttons as their current depth. In the below definition we assign
 // values for depths 0 - 3, any depth deeper than that will use the default styling.
@@ -100,11 +103,13 @@ const DrawerMenu = ({
     const socialIconVariant = useBreakpointValue({base: 'flex', md: 'flex-start'})
     const {site, buildUrl} = useMultiSite()
     const {l10n} = site
+    const storeLocatorEnabled = getConfig()?.app?.storeLocatorEnabled ?? STORE_LOCATOR_IS_ENABLED
     const [showLoading, setShowLoading] = useState(false)
     const [ariaBusy, setAriaBusy] = useState('true')
     const logout = useAuthHelper(AuthHelpers.Logout)
     const onSignoutClick = async () => {
         setShowLoading(true)
+        clearRememberedAuthEmails()
         await logout.mutateAsync()
         navigate('/login')
         setShowLoading(false)
@@ -112,6 +117,8 @@ const DrawerMenu = ({
 
     const supportedLocaleIds = l10n?.supportedLocales.map((locale) => locale.id)
     const showLocaleSelector = supportedLocaleIds?.length > 1
+    const {oneClickCheckout = {}} = getConfig().app || {}
+    const isOneClickCheckoutEnabled = oneClickCheckout.enabled
 
     useEffect(() => {
         setAriaBusy('false')
@@ -254,7 +261,20 @@ const DrawerMenu = ({
                                                                 id: 'drawer_menu.button.addresses',
                                                                 defaultMessage: 'Addresses'
                                                             })
-                                                        }
+                                                        },
+                                                        ...(isOneClickCheckoutEnabled
+                                                            ? [
+                                                                  {
+                                                                      id: 'payments',
+                                                                      path: '/payments',
+                                                                      name: intl.formatMessage({
+                                                                          id: 'drawer_menu.button.payment_methods',
+                                                                          defaultMessage:
+                                                                              'Payment Methods'
+                                                                      })
+                                                                  }
+                                                              ]
+                                                            : [])
                                                     ]
                                                 }
                                             ]
@@ -274,7 +294,7 @@ const DrawerMenu = ({
                                     </Link>
                                 )}
                             </Box>
-                            {STORE_LOCATOR_IS_ENABLED && (
+                            {storeLocatorEnabled && (
                                 <Box {...styles.actionsItem}>
                                     <Link to={STORE_LOCATOR_HREF}>
                                         <HStack>
@@ -300,7 +320,10 @@ const DrawerMenu = ({
                                             const newUrl = getPathWithLocale(newLocale, buildUrl, {
                                                 disallowParams: ['refine']
                                             })
-                                            window.location = newUrl
+                                            const basePath = getRouterBasePath()
+                                            window.location = basePath
+                                                ? `${basePath}${newUrl}`
+                                                : newUrl
                                         }}
                                     />
                                 </Box>

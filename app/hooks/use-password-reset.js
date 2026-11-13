@@ -7,9 +7,13 @@
 import {AuthHelpers, useAuthHelper} from '@salesforce/commerce-sdk-react'
 import {useToast} from '@salesforce/retail-react-app/app/hooks/use-toast'
 import {useIntl} from 'react-intl'
-import {useAppOrigin} from '@salesforce/retail-react-app/app/hooks/use-app-origin'
 import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
-import {isAbsoluteURL} from '@salesforce/retail-react-app/app/page-designer/utils'
+import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
+import {
+    clearRememberedPasswordResetEmail,
+    getPasswordlessCallbackUrl,
+    rememberPasswordResetEmail
+} from '@salesforce/retail-react-app/app/utils/auth-utils'
 
 /**
  * This hook provides commerce-react-sdk hooks to simplify the reset password flow.
@@ -17,13 +21,10 @@ import {isAbsoluteURL} from '@salesforce/retail-react-app/app/page-designer/util
 export const usePasswordReset = () => {
     const showToast = useToast()
     const {formatMessage} = useIntl()
-    const appOrigin = useAppOrigin()
-    const config = getConfig()
-    const resetPasswordCallback =
-        config.app.login?.resetPassword?.callbackURI || '/reset-password-callback'
-    const callbackURI = isAbsoluteURL(resetPasswordCallback)
-        ? resetPasswordCallback
-        : `${appOrigin}${resetPasswordCallback}`
+    const {locale} = useMultiSite()
+    const config = getConfig().app.login?.resetPassword
+    const resetPasswordLandingPath = config?.landingPath
+    const callbackURI = getPasswordlessCallbackUrl(config?.callbackURI)
 
     const getPasswordResetTokenMutation = useAuthHelper(AuthHelpers.GetPasswordResetToken)
     const resetPasswordMutation = useAuthHelper(AuthHelpers.ResetPassword)
@@ -31,8 +32,12 @@ export const usePasswordReset = () => {
     const getPasswordResetToken = async (email) => {
         await getPasswordResetTokenMutation.mutateAsync({
             user_id: email,
-            callback_uri: callbackURI
+            mode: config.mode,
+            locale: locale.id,
+            ...(callbackURI && {callback_uri: callbackURI})
         })
+        // Lets the reset landing page prefill the email; the link doesn't carry it
+        rememberPasswordResetEmail(email)
     }
 
     const resetPassword = async ({email, token, newPassword}) => {
@@ -40,6 +45,7 @@ export const usePasswordReset = () => {
             {user_id: email, pwd_action_token: token, new_password: newPassword},
             {
                 onSuccess: () => {
+                    clearRememberedPasswordResetEmail()
                     showToast({
                         title: formatMessage({
                             defaultMessage: 'Password Reset Success',
@@ -53,5 +59,5 @@ export const usePasswordReset = () => {
         )
     }
 
-    return {getPasswordResetToken, resetPassword}
+    return {getPasswordResetToken, resetPassword, resetPasswordLandingPath}
 }

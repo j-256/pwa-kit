@@ -5,8 +5,9 @@
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  */
 
-import React, {forwardRef, useEffect, useMemo, useRef, useState} from 'react'
+import React, {forwardRef, useEffect, useMemo, useRef, useState, useCallback} from 'react'
 import PropTypes from 'prop-types'
+import loadable from '@loadable/component'
 import {useLocation} from 'react-router-dom'
 import {useIntl, FormattedMessage} from 'react-intl'
 
@@ -19,10 +20,26 @@ import {
     Text,
     VStack,
     Fade,
+    Radio,
+    RadioGroup,
     useTheme
 } from '@salesforce/retail-react-app/app/components/shared/ui'
+
+// Constants
+const DELIVERY_OPTIONS = {
+    DELIVERY: 'delivery',
+    PICKUP: 'pickup'
+}
+const DELIVERY_ESTIMATE_LOADING_ID = 'delivery-estimate-loading'
 import {useCurrency, useDerivedProduct} from '@salesforce/retail-react-app/app/hooks'
 import {useAddToCartModalContext} from '@salesforce/retail-react-app/app/hooks/use-add-to-cart-modal'
+import {STORE_LOCATOR_IS_ENABLED} from '@salesforce/retail-react-app/app/constants'
+import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
+import {useShopperBasketsV2Mutation as useShopperBasketsMutation} from '@salesforce/commerce-sdk-react'
+import {
+    useSFPayments,
+    useExpressCheckoutEnabled
+} from '@salesforce/retail-react-app/app/hooks/use-sf-payments'
 
 // project components
 import ImageGallery from '@salesforce/retail-react-app/app/components/image-gallery'
@@ -39,6 +56,18 @@ import Swatch from '@salesforce/retail-react-app/app/components/swatch-group/swa
 import SwatchGroup from '@salesforce/retail-react-app/app/components/swatch-group'
 import {getPriceData} from '@salesforce/retail-react-app/app/utils/product-utils'
 import PromoCallout from '@salesforce/retail-react-app/app/components/product-tile/promo-callout'
+import SFPaymentsExpressButtons from '@salesforce/retail-react-app/app/components/sf-payments-express-buttons'
+import {EXPRESS_BUY_NOW} from '@salesforce/retail-react-app/app/hooks/use-sf-payments'
+import LoadingSpinner from '@salesforce/retail-react-app/app/components/loading-spinner'
+import {useCleanupTemporaryBaskets} from '@salesforce/retail-react-app/app/hooks/use-cleanup-temporary-baskets'
+import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
+import {getCountryCodeFromLocale} from '@salesforce/retail-react-app/app/components/delivery-estimate/locale'
+import {getSavedDeliveryDestination} from '@salesforce/retail-react-app/app/components/delivery-estimate/utils'
+
+// Delivery estimates are opt-in on the PDP, so defer their code until the feature renders.
+const DeliveryEstimate = loadable(() =>
+    import('@salesforce/retail-react-app/app/components/delivery-estimate')
+)
 
 const ProductViewHeader = ({
     name,
@@ -84,7 +113,8 @@ ProductViewHeader.propTypes = {
     category: PropTypes.array,
     priceData: PropTypes.object,
     product: PropTypes.object,
-    isProductPartOfBundle: PropTypes.bool
+    isProductPartOfBundle: PropTypes.bool,
+    showDeliveryOptions: PropTypes.bool
 }
 
 const ButtonWithRegistration = withRegistration(Button)
@@ -114,24 +144,56 @@ const ProductView = forwardRef(
             setChildProductOrderability,
             isBasketLoading = false,
             onVariantSelected = () => {},
-            validateOrderability = (variant, quantity, stockLevel) =>
-                !isProductLoading && variant?.orderable && quantity > 0 && quantity <= stockLevel,
+            validateOrderability = (variant, product, quantity, stockLevel) => {
+                if (isProductLoading) return false
+
+                // If product has variations, a variant must be selected
+                if (product?.variationAttributes?.length > 0 && !variant) {
+                    return false
+                }
+
+                // Check if product (either variant or standard) is orderable and if quantity is valid
+                return (
+                    (variant?.orderable || product?.inventory?.orderable) &&
+                    quantity > 0 &&
+                    quantity <= stockLevel
+                )
+            },
             showImageGallery = true,
             setSelectedBundleQuantity = () => {},
-            selectedBundleParentQuantity = 1
+            selectedBundleParentQuantity = 1,
+            pickupInStore = false,
+            setPickupInStore = () => {},
+            onOpenStoreLocator = () => {},
+            showDeliveryOptions = true,
+            customButtons = [],
+            maxOrderQuantity = null,
+            imageGalleryFooter = null,
+            controlledVariationValues = null,
+            onVariationChange = null,
+            actionFooter = null,
+            showDeliveryEstimate = false
         },
         ref
     ) => {
         const {currency: activeCurrency} = useCurrency()
+        const {site, locale} = useMultiSite()
         const showToast = useToast()
         const intl = useIntl()
         const location = useLocation()
+        const storeLocatorEnabled =
+            getConfig()?.app?.storeLocatorEnabled ?? STORE_LOCATOR_IS_ENABLED
         const {
             isOpen: isAddToCartModalOpen,
             onOpen: onAddToCartModalOpen,
             onClose: onAddToCartModalClose
         } = useAddToCartModalContext()
+
+        const {mutateAsync: createBasket} = useShopperBasketsMutation('createBasket')
+        const {mutateAsync: addItemToBasket} = useShopperBasketsMutation('addItemToBasket')
+
         const theme = useTheme()
+        const {confirmingBasket} = useSFPayments()
         const [showOptionsMessage, toggleShowOptionsMessage] = useState(false)
         const {
             showLoading,
@@ -146,15 +208,118 @@ const ProductView = forwardRef(
             stockLevel,
             stepQuantity,
             isOutOfStock,
-            unfulfillable
-        } = useDerivedProduct(product, isProductPartOfSet, isProductPartOfBundle)
+            unfulfillable,
+            isSelectedStoreOutOfStock,
+            selectedStore
+        } = useDerivedProduct(
+            product,
+            isProductPartOfSet,
+            isProductPartOfBundle,
+            pickupInStore,
+            controlledVariationValues,
+            onVariationChange
+        )
         const priceData = useMemo(() => {
             return getPriceData(product, {quantity})
         }, [product, quantity])
         const canAddToWishlist = !isProductLoading
-        const isProductASet = product?.type.set
-        const isProductABundle = product?.type.bundle
+        const isProductASet = product?.type?.set
+        const isProductABundle = product?.type?.bundle
         const errorContainerRef = useRef(null)
+        const storeName = selectedStore?.name
+        const inventoryId = selectedStore?.inventoryId
+        const [deliveryEstimateResultContainer, setDeliveryEstimateResultContainer] = useState(null)
+        const [deliveryEstimateDestination, setDeliveryEstimateDestination] = useState(null)
+        const [isDeliveryEstimateOpen, setIsDeliveryEstimateOpen] = useState(true)
+        const [automaticDeliveryEstimateLookup, setAutomaticDeliveryEstimateLookup] = useState({
+            productId: null,
+            isLoading: false
+        })
+        const [focusDeliveryEstimateInput, setFocusDeliveryEstimateInput] = useState(false)
+        const [focusDeliveryEstimateDestination, setFocusDeliveryEstimateDestination] =
+            useState(false)
+        const previousDeliveryEstimateProductId = useRef(null)
+        const deliveryEstimateDestinationButtonRef = useRef(null)
+        const isDeliverySelected = !pickupInStore
+        const isPickupDisabled = storeName && inventoryId && isSelectedStoreOutOfStock
+        const {pdp: showExpressOnPDP} = useExpressCheckoutEnabled()
+        const deliveryEstimateProductId =
+            variant?.productId || (product?.type?.item ? product.id : null)
+        const deliveryEstimateProductIdRef = useRef(deliveryEstimateProductId)
+        deliveryEstimateProductIdRef.current = deliveryEstimateProductId
+        const hasCurrentDeliveryEstimateProduct = product?.id === deliveryEstimateProductId
+        const suppressDeferredDeliveryEstimate =
+            hasCurrentDeliveryEstimateProduct &&
+            typeof product?.inventory?.ats === 'number' &&
+            product.inventory.ats <= 0 &&
+            (product.inventory.preorderable || product.inventory.backorderable)
+        const defaultCountryCode = getCountryCodeFromLocale(locale?.id)
+        const canRenderDeliveryEstimate = Boolean(
+            showDeliveryEstimate &&
+                defaultCountryCode &&
+                hasCurrentDeliveryEstimateProduct &&
+                !suppressDeferredDeliveryEstimate &&
+                site?.id &&
+                deliveryEstimateProductId
+        )
+        const canShowDeliveryEstimateLoading = Boolean(
+            showDeliveryEstimate &&
+                defaultCountryCode &&
+                !suppressDeferredDeliveryEstimate &&
+                site?.id &&
+                deliveryEstimateProductId
+        )
+        const hasSavedDeliveryDestination = Boolean(
+            canShowDeliveryEstimateLoading &&
+                getSavedDeliveryDestination(site.id, defaultCountryCode)
+        )
+
+        const hasResolvedDeliveryEstimate =
+            deliveryEstimateDestination?.productId === deliveryEstimateProductId
+        const isWaitingForSavedDestinationLookup =
+            hasSavedDeliveryDestination &&
+            automaticDeliveryEstimateLookup.productId !== deliveryEstimateProductId
+        const isAutomaticDeliveryEstimateLoading =
+            (automaticDeliveryEstimateLookup.productId === deliveryEstimateProductId &&
+                automaticDeliveryEstimateLookup.isLoading) ||
+            isWaitingForSavedDestinationLookup
+        const hasDeliveryEstimatePresentation =
+            hasResolvedDeliveryEstimate || isAutomaticDeliveryEstimateLoading
+
+        const handleResolvedDeliveryEstimate = useCallback(
+            (destination, {focusDeliveryOption = false} = {}) => {
+                setDeliveryEstimateDestination({
+                    ...destination,
+                    productId: deliveryEstimateProductId
+                })
+                setIsDeliveryEstimateOpen(false)
+                setFocusDeliveryEstimateDestination(focusDeliveryOption)
+            },
+            [deliveryEstimateProductId]
+        )
+
+        useEffect(() => {
+            if (!focusDeliveryEstimateDestination) {
+                return
+            }
+
+            deliveryEstimateDestinationButtonRef.current?.focus()
+            setFocusDeliveryEstimateDestination(false)
+        }, [focusDeliveryEstimateDestination])
+
+        const handleChangeDeliveryEstimateDestination = useCallback(() => {
+            setDeliveryEstimateDestination(null)
+            setIsDeliveryEstimateOpen(true)
+            setFocusDeliveryEstimateInput(true)
+        }, [])
+
+        const handleAutomaticDeliveryEstimateLookup = useCallback((isLoading, productId) => {
+            if (productId !== deliveryEstimateProductIdRef.current) {
+                return
+            }
+
+            setAutomaticDeliveryEstimateLookup({productId, isLoading})
+        }, [])
 
         const {disableButton, customInventoryMessage} = useMemo(() => {
             let shouldDisableButton = showInventoryMessage
@@ -203,7 +368,7 @@ const ProductView = forwardRef(
         const validateAndShowError = (opts = {}) => {
             const {scrollErrorIntoView = true} = opts
             // Validate that all attributes are selected before proceeding.
-            const hasValidSelection = validateOrderability(variant, quantity, stockLevel)
+            const hasValidSelection = validateOrderability(variant, product, quantity, stockLevel)
             const showError = !isProductASet && !isProductABundle && !hasValidSelection
             const scrollToError = showError && scrollErrorIntoView
 
@@ -218,6 +383,69 @@ const ProductView = forwardRef(
 
             return hasValidSelection
         }
+        const cleanupTemporaryBaskets = useCleanupTemporaryBaskets()
+
+        // prepareBasket is used to prepare the basket for express payments
+        // useCallback recreates prepareBasket primarily when product or quantity change, along with variant, stockLevel, and product type flags (isProductASet, isProductABundle)
+        const prepareBasket = useCallback(async () => {
+            // Validate that all attributes are selected before proceeding
+            const hasValidSelection = validateOrderability(variant, product, quantity, stockLevel)
+            let errorMessage = ''
+
+            if (!hasValidSelection && !isProductASet && !isProductABundle) {
+                toggleShowOptionsMessage(true)
+                if (errorContainerRef.current) {
+                    errorContainerRef.current.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center'
+                    })
+                }
+                errorMessage = intl.formatMessage({
+                    defaultMessage:
+                        'Please select all product options before proceeding with Express Payments',
+                    id: 'product_view.prepareBasket'
+                })
+
+                const error = new Error(errorMessage)
+                error.isValidationError = true
+                throw error
+            }
+
+            // Clean up temporary baskets before creating a new one
+            await cleanupTemporaryBaskets()
+
+            // Create a new temporary basket
+            const newBasket = await createBasket({
+                parameters: {
+                    temporary: true
+                },
+                body: {}
+            })
+
+            const selectedProduct = variant || product
+            // Use variant's productId if variant is selected, otherwise use product's id
+            const productIdToUse = selectedProduct?.productId || selectedProduct?.id
+
+            if (!productIdToUse) {
+                errorMessage = intl.formatMessage({
+                    defaultMessage: 'Unable to determine product ID for basket',
+                    id: 'product_view.prepareBasket'
+                })
+                throw new Error(errorMessage)
+            }
+            // Add the product to the temporary basket
+            const basketWithItem = await addItemToBasket({
+                parameters: {basketId: newBasket.basketId},
+                body: [
+                    {
+                        productId: productIdToUse,
+                        quantity: quantity
+                    }
+                ]
+            })
+
+            return basketWithItem
+        }, [variant, product, quantity, stockLevel, isProductASet, isProductABundle])
 
         const renderActionButtons = () => {
             const buttons = []
@@ -272,7 +500,7 @@ const ProductView = forwardRef(
                     return
                 }
                 try {
-                    const itemsAdded = await addToCart(variant, quantity)
+                    const itemsAdded = await addToCart([{product, variant, quantity}])
                     // Open modal only when `addToCart` returns some data
                     // It's possible that the item has been added to cart, but we don't want to open the modal.
                     // See wishlist_primary_action for example.
@@ -343,6 +571,40 @@ const ProductView = forwardRef(
                 )
             }
 
+            if (
+                showExpressOnPDP &&
+                !isProductASet &&
+                !isProductPartOfBundle &&
+                activeCurrency &&
+                priceData.currentPrice
+            ) {
+                buttons.push(
+                    <SFPaymentsExpressButtons
+                        key="express-buttons"
+                        usage={EXPRESS_BUY_NOW}
+                        paymentCurrency={activeCurrency}
+                        paymentCountryCode={null}
+                        initialAmount={priceData.currentPrice}
+                        prepareBasket={prepareBasket}
+                        expressButtonLayout="vertical"
+                        maximumButtonCount={1}
+                    />
+                )
+            }
+
+            // Add custom buttons if provided
+            if (customButtons && customButtons.length > 0) {
+                customButtons.forEach((customButton, index) => {
+                    buttons.push(
+                        React.cloneElement(customButton, {
+                            key: `custom-button-${index}`,
+                            width: customButton.props.width || '100%',
+                            marginBottom: customButton.props.marginBottom || 4
+                        })
+                    )
+                })
+            }
+
             return buttons
         }
 
@@ -370,7 +632,7 @@ const ProductView = forwardRef(
             if (
                 !isProductASet &&
                 !isProductABundle &&
-                validateOrderability(variant, quantity, stockLevel)
+                validateOrderability(variant, product, quantity, stockLevel)
             ) {
                 toggleShowOptionsMessage(false)
             }
@@ -381,6 +643,12 @@ const ProductView = forwardRef(
                 onVariantSelected(product, variant, quantity)
             }
         }, [variant?.productId, quantity])
+
+        useEffect(() => {
+            if ((isProductPartOfBundle || isProductPartOfSet) && product && product.type?.item) {
+                onVariantSelected(product, null, childOfBundleQuantity || quantity)
+            }
+        }, [product, childOfBundleQuantity, quantity, isProductPartOfBundle, isProductPartOfSet])
 
         useEffect(() => {
             if (isProductPartOfBundle || isProductPartOfSet) {
@@ -398,6 +666,34 @@ const ProductView = forwardRef(
                 }))
             }
         }, [showInventoryMessage, inventoryMessage])
+
+        // Auto-switch off pickup in store when product becomes unavailable at selected store
+        useEffect(() => {
+            if (pickupInStore && isSelectedStoreOutOfStock) {
+                setPickupInStore(false)
+            }
+        }, [pickupInStore, isSelectedStoreOutOfStock, selectedStore])
+
+        useEffect(() => {
+            if (
+                previousDeliveryEstimateProductId.current &&
+                previousDeliveryEstimateProductId.current !== deliveryEstimateProductId
+            ) {
+                setDeliveryEstimateDestination(null)
+                setIsDeliveryEstimateOpen(true)
+                setFocusDeliveryEstimateInput(false)
+            }
+            previousDeliveryEstimateProductId.current = deliveryEstimateProductId
+        }, [deliveryEstimateProductId])
+
+        const handleDeliveryOptionChange = (value) => {
+            if (value === DELIVERY_OPTIONS.PICKUP && !inventoryId) {
+                onOpenStoreLocator()
+                return
+            }
+
+            setPickupInStore(value === DELIVERY_OPTIONS.PICKUP)
+        }
 
         return (
             <Flex direction={'column'} data-testid="product-view" ref={ref}>
@@ -440,11 +736,27 @@ const ProductView = forwardRef(
                             ) : (
                                 <ImageGallerySkeleton />
                             )}
+                            {/* Custom footer content (e.g., Back to Selection button) */}
+                            {imageGalleryFooter && (
+                                <Box mt={6} mb={2}>
+                                    {imageGalleryFooter}
+                                </Box>
+                            )}
                         </Box>
                     )}
 
                     {/* Variations & Quantity Selector & CTA buttons */}
-                    <VStack align="stretch" spacing={8} flex={1}>
+                    <VStack
+                        align="stretch"
+                        spacing={8}
+                        flex={1}
+                        pb={[
+                            isProductPartOfSet || isProductPartOfBundle ? 4 : '120px',
+                            isProductPartOfSet || isProductPartOfBundle ? 4 : '120px',
+                            isProductPartOfSet || isProductPartOfBundle ? 4 : '120px',
+                            4
+                        ]}
+                    >
                         <Box display={['none', 'none', 'none', 'block']}>
                             <ProductViewHeader
                                 name={product?.name}
@@ -544,6 +856,11 @@ const ProductView = forwardRef(
                                                 },
                                                 {variantType: name}
                                             )}
+                                            handleChange={
+                                                onVariationChange
+                                                    ? (value) => onVariationChange(id, value)
+                                                    : undefined
+                                            }
                                         >
                                             {swatches}
                                         </SwatchGroup>
@@ -567,6 +884,7 @@ const ProductView = forwardRef(
                                         step={stepQuantity}
                                         value={quantity}
                                         min={minOrderQuantity}
+                                        {...(maxOrderQuantity != null && {max: maxOrderQuantity})}
                                         onChange={(stringValue, numberValue) => {
                                             // Set the Quantity of product to value of input if value number
                                             if (numberValue >= 0) {
@@ -641,14 +959,296 @@ const ProductView = forwardRef(
                                     </Text>
                                 </Fade>
                             )}
-                            <Box
-                                display={
-                                    isProductPartOfSet ? 'block' : ['none', 'none', 'none', 'block']
-                                }
-                            >
-                                {renderActionButtons()}
+                            <Box>
+                                {showDeliveryOptions && (
+                                    <>
+                                        <Box mb={4}>
+                                            <RadioGroup
+                                                value={
+                                                    pickupInStore
+                                                        ? DELIVERY_OPTIONS.PICKUP
+                                                        : DELIVERY_OPTIONS.DELIVERY
+                                                }
+                                                onChange={handleDeliveryOptionChange}
+                                                mb={1}
+                                                aria-label={intl.formatMessage({
+                                                    id: 'product_view.label.fulfillment_method',
+                                                    defaultMessage: 'Fulfillment method'
+                                                })}
+                                            >
+                                                <Flex gap={2}>
+                                                    <Box
+                                                        flex={1}
+                                                        border="1px"
+                                                        borderColor={
+                                                            isDeliverySelected
+                                                                ? 'blue.600'
+                                                                : 'gray.200'
+                                                        }
+                                                        borderRadius="base"
+                                                        p={3}
+                                                        data-testid="delivery-fulfillment-option"
+                                                        data-selected={isDeliverySelected}
+                                                    >
+                                                        <Flex
+                                                            align="center"
+                                                            gap={
+                                                                hasResolvedDeliveryEstimate ? 1 : 2
+                                                            }
+                                                        >
+                                                            <Radio
+                                                                value={DELIVERY_OPTIONS.DELIVERY}
+                                                                isDisabled={disableButton}
+                                                                aria-describedby={
+                                                                    isAutomaticDeliveryEstimateLoading &&
+                                                                    isDeliverySelected
+                                                                        ? DELIVERY_ESTIMATE_LOADING_ID
+                                                                        : hasResolvedDeliveryEstimate
+                                                                        ? 'delivery-estimate-destination'
+                                                                        : 'delivery-estimate-description'
+                                                                }
+                                                            >
+                                                                {hasResolvedDeliveryEstimate ? (
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Deliver"
+                                                                        id="product_view.label.deliver"
+                                                                    />
+                                                                ) : (
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Delivery"
+                                                                        id="product_view.label.delivery"
+                                                                    />
+                                                                )}
+                                                            </Radio>
+                                                            {hasResolvedDeliveryEstimate && (
+                                                                <Text
+                                                                    as="span"
+                                                                    fontWeight="inherit"
+                                                                >
+                                                                    <FormattedMessage
+                                                                        defaultMessage="to {postalCode}"
+                                                                        id="product_view.text.delivery_to"
+                                                                        values={{
+                                                                            postalCode: (
+                                                                                <Button
+                                                                                    id="delivery-estimate-destination"
+                                                                                    ref={
+                                                                                        deliveryEstimateDestinationButtonRef
+                                                                                    }
+                                                                                    type="button"
+                                                                                    variant="link"
+                                                                                    color="blue.600"
+                                                                                    fontWeight="inherit"
+                                                                                    minWidth="auto"
+                                                                                    textDecoration="underline"
+                                                                                    onClick={
+                                                                                        handleChangeDeliveryEstimateDestination
+                                                                                    }
+                                                                                    aria-label={intl.formatMessage(
+                                                                                        {
+                                                                                            id: 'product_view.action.change_delivery_destination',
+                                                                                            defaultMessage:
+                                                                                                'Change delivery destination from {postalCode}'
+                                                                                        },
+                                                                                        {
+                                                                                            postalCode:
+                                                                                                deliveryEstimateDestination.postalCode
+                                                                                        }
+                                                                                    )}
+                                                                                >
+                                                                                    {
+                                                                                        deliveryEstimateDestination.postalCode
+                                                                                    }
+                                                                                </Button>
+                                                                            )
+                                                                        }}
+                                                                    />
+                                                                </Text>
+                                                            )}
+                                                        </Flex>
+                                                        {!hasDeliveryEstimatePresentation && (
+                                                            <Text
+                                                                id="delivery-estimate-description"
+                                                                fontSize="sm"
+                                                                color="gray.600"
+                                                                mt={2}
+                                                            >
+                                                                <FormattedMessage
+                                                                    defaultMessage="Enter postal code to see delivery estimate"
+                                                                    id="product_view.description.delivery_estimate"
+                                                                />
+                                                            </Text>
+                                                        )}
+                                                        <Box
+                                                            ref={setDeliveryEstimateResultContainer}
+                                                            data-testid="delivery-estimate-result-container"
+                                                        >
+                                                            {isWaitingForSavedDestinationLookup && (
+                                                                <Text
+                                                                    id={
+                                                                        DELIVERY_ESTIMATE_LOADING_ID
+                                                                    }
+                                                                    mt={3}
+                                                                    role="status"
+                                                                    aria-live="polite"
+                                                                    fontSize="xs"
+                                                                    color="gray.600"
+                                                                >
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Calculating..."
+                                                                        id="delivery_estimate.status.loading"
+                                                                    />
+                                                                </Text>
+                                                            )}
+                                                        </Box>
+                                                    </Box>
+                                                    {storeLocatorEnabled && (
+                                                        <Box
+                                                            flex={1}
+                                                            border="1px"
+                                                            borderColor={
+                                                                pickupInStore
+                                                                    ? 'blue.600'
+                                                                    : 'gray.200'
+                                                            }
+                                                            borderRadius="base"
+                                                            p={3}
+                                                            data-testid="pickup-fulfillment-option"
+                                                            data-selected={pickupInStore}
+                                                        >
+                                                            <Radio
+                                                                value={DELIVERY_OPTIONS.PICKUP}
+                                                                aria-describedby="pickup-store-description"
+                                                                isDisabled={isPickupDisabled}
+                                                            >
+                                                                <FormattedMessage
+                                                                    defaultMessage="Free pickup in"
+                                                                    id="product_view.label.pickup_in_store"
+                                                                />
+                                                            </Radio>
+                                                            <Text
+                                                                id="pickup-store-description"
+                                                                fontSize="sm"
+                                                                color="gray.600"
+                                                                mt={2}
+                                                            >
+                                                                {storeName || (
+                                                                    <FormattedMessage
+                                                                        defaultMessage="Select Store"
+                                                                        id="store_inventory_filter.action.select_store"
+                                                                    />
+                                                                )}
+                                                            </Text>
+                                                            {storeName && inventoryId && (
+                                                                <Text
+                                                                    color="black"
+                                                                    fontWeight={600}
+                                                                    mt={2}
+                                                                    data-testid="store-stock-status-msg"
+                                                                >
+                                                                    {!isSelectedStoreOutOfStock
+                                                                        ? intl.formatMessage(
+                                                                              {
+                                                                                  id: 'product_view.status.in_stock_at_store',
+                                                                                  defaultMessage:
+                                                                                      'In stock at {storeName}'
+                                                                              },
+                                                                              {
+                                                                                  storeName: (
+                                                                                      <Link
+                                                                                          as="button"
+                                                                                          color="blue.600"
+                                                                                          textDecoration="underline"
+                                                                                          onClick={
+                                                                                              onOpenStoreLocator
+                                                                                          }
+                                                                                      >
+                                                                                          {
+                                                                                              storeName
+                                                                                          }
+                                                                                      </Link>
+                                                                                  )
+                                                                              }
+                                                                          )
+                                                                        : intl.formatMessage(
+                                                                              {
+                                                                                  id: 'product_view.status.out_of_stock_at_store',
+                                                                                  defaultMessage:
+                                                                                      'Out of Stock at {storeName}'
+                                                                              },
+                                                                              {
+                                                                                  storeName: (
+                                                                                      <Link
+                                                                                          as="button"
+                                                                                          color="blue.600"
+                                                                                          textDecoration="underline"
+                                                                                          onClick={
+                                                                                              onOpenStoreLocator
+                                                                                          }
+                                                                                      >
+                                                                                          {
+                                                                                              storeName
+                                                                                          }
+                                                                                      </Link>
+                                                                                  )
+                                                                              }
+                                                                          )}
+                                                                </Text>
+                                                            )}
+                                                        </Box>
+                                                    )}
+                                                </Flex>
+                                            </RadioGroup>
+                                        </Box>
+                                    </>
+                                )}
+                                {canRenderDeliveryEstimate && (
+                                    <DeliveryEstimate
+                                        productId={deliveryEstimateProductId}
+                                        siteId={site.id}
+                                        defaultCountryCode={defaultCountryCode}
+                                        resultContainer={
+                                            showDeliveryOptions &&
+                                            (isDeliverySelected ||
+                                                isAutomaticDeliveryEstimateLoading)
+                                                ? deliveryEstimateResultContainer
+                                                : null
+                                        }
+                                        showResultInCard={!showDeliveryOptions}
+                                        showCalculator={
+                                            !showDeliveryOptions ||
+                                            (isDeliveryEstimateOpen &&
+                                                !isAutomaticDeliveryEstimateLoading)
+                                        }
+                                        showResult={!showDeliveryOptions || !isDeliveryEstimateOpen}
+                                        onAutomaticLookupChange={
+                                            showDeliveryOptions
+                                                ? handleAutomaticDeliveryEstimateLookup
+                                                : undefined
+                                        }
+                                        onResolvedDestination={
+                                            showDeliveryOptions
+                                                ? handleResolvedDeliveryEstimate
+                                                : undefined
+                                        }
+                                        focusPostalCode={focusDeliveryEstimateInput}
+                                        onPostalCodeFocusHandled={() =>
+                                            setFocusDeliveryEstimateInput(false)
+                                        }
+                                    />
+                                )}
+                                <Box
+                                    display={
+                                        isProductPartOfSet
+                                            ? 'block'
+                                            : ['none', 'none', 'none', 'block']
+                                    }
+                                >
+                                    {renderActionButtons()}
+                                </Box>
                             </Box>
                         </Box>
+                        {actionFooter}
                     </VStack>
                 </Flex>
 
@@ -670,6 +1270,9 @@ const ProductView = forwardRef(
                 >
                     {renderActionButtons()}
                 </Box>
+
+                {/* Loading overlay during express payment confirmation */}
+                {confirmingBasket && <LoadingSpinner wrapperStyles={{height: '100vh'}} />}
             </Flex>
         )
     }
@@ -698,7 +1301,20 @@ ProductView.propTypes = {
     validateOrderability: PropTypes.func,
     showImageGallery: PropTypes.bool,
     setSelectedBundleQuantity: PropTypes.func,
-    selectedBundleParentQuantity: PropTypes.number
+    selectedBundleParentQuantity: PropTypes.number,
+    pickupInStore: PropTypes.bool,
+    setPickupInStore: PropTypes.func,
+    onOpenStoreLocator: PropTypes.func,
+    showDeliveryOptions: PropTypes.bool,
+    customButtons: PropTypes.array,
+    promotionId: PropTypes.string,
+    maxOrderQuantity: PropTypes.number,
+    imageGalleryFooter: PropTypes.node,
+    alignItems: PropTypes.string,
+    controlledVariationValues: PropTypes.object,
+    onVariationChange: PropTypes.func,
+    actionFooter: PropTypes.node,
+    showDeliveryEstimate: PropTypes.bool
 }
 
 export default ProductView

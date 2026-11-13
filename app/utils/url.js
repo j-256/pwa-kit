@@ -5,26 +5,15 @@
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  */
 
-import {getAppOrigin} from '@salesforce/pwa-kit-react-sdk/utils/url'
 import {
     getLocaleByReference,
     getParamsFromPath,
     getDefaultSite,
-    getSiteByReference
+    getSiteByReference,
+    removeBasePathFromPath
 } from '@salesforce/retail-react-app/app/utils/site-utils'
 import {HOME_HREF, urlPartPositions} from '@salesforce/retail-react-app/app/constants'
-
-/**
- * Constructs an absolute URL from a given path and an optional application origin.
- *
- * @param {string} path - The relative URL path to be appended to the origin.
- * @param {string} [appOrigin] - The optional application origin (e.g., "https://example.com").
- *                                If not provided, the function will call `getAppOrigin()`.
- * @returns {string} - The fully qualified URL as a string.
- */
-export const absoluteUrl = (path, appOrigin) => {
-    return new URL(path, appOrigin || getAppOrigin()).toString()
-}
+import {getRouterBasePath} from '@salesforce/pwa-kit-react-sdk/ssr/universal/utils'
 
 /**
  * Modifies a given url by adding/updating query parameters.
@@ -118,18 +107,22 @@ export const searchUrlBuilder = (searchTerm) => '/search?q=' + encodeURIComponen
 
 /**
  * Returns a relative URL for a locale short code.
- * Based on your app configuration, this function will replace your current locale shortCode with a new one
+ * Based on your app configuration, this function will replace your current locale shortCode with a new one.
  *
  * @param {String} shortCode - The locale short code.
  * @param {function(*, *, *, *=): string} - Generates a site URL from the provided path, site and locale.
  * @param {string[]} opts.disallowParams - URL parameters to remove
  * @param {Object} opts.location - location object to replace the default `window.location`
- * @returns {String} url - The relative URL for the specific locale.
+ * @returns {String} url - The relative URL for the specific locale (without base path).
  */
 export const getPathWithLocale = (shortCode, buildUrl, opts = {}) => {
     const location = opts.location ? opts.location : window.location
     let {siteRef, localeRef} = getParamsFromPath(`${location.pathname}${location.search}`)
     let {pathname, search} = location
+
+    // sanitize the base path from current url if existing
+    const basePath = getRouterBasePath()
+    pathname = removeBasePathFromPath(pathname, basePath)
 
     // sanitize the site from current url if existing
     if (siteRef) {
@@ -166,6 +159,7 @@ export const getPathWithLocale = (shortCode, buildUrl, opts = {}) => {
         site.alias || site.id,
         locale?.alias || locale?.id
     )
+
     return newUrl
 }
 
@@ -216,14 +210,39 @@ export const createUrlTemplate = (appConfig, siteRef, localeRef) => {
             pathLocale && locale && !isHomeWithDefaultSiteAndLocale ? `/${locale}` : ''
 
         const hasQuery = isQuery && (site || locale) && !isHomeWithDefaultSiteAndLocale
-        let queryString = ''
-        if (hasQuery) {
-            const searchParams = new URLSearchParams()
-            querySite && site && searchParams.append('site', site)
-            queryLocale && locale && searchParams.append('locale', locale)
-            queryString = `?${searchParams.toString()}`
+        if (!hasQuery) {
+            return `${sitePath}${localePath}${path}`
         }
-        return `${sitePath}${localePath}${path}${queryString}`
+
+        // `path` may already carry a query and/or hash (e.g. `/search?q=boots#top`).
+        // Merge site/locale into that query instead of appending a second `?`, and
+        // keep the hash last. Existing pairs are kept verbatim (not re-encoded);
+        // stale site/locale pairs are dropped so the current ones win.
+        const hashIndex = path.indexOf('#')
+        const hash = hashIndex === -1 ? '' : path.slice(hashIndex)
+        const pathWithoutHash = hashIndex === -1 ? path : path.slice(0, hashIndex)
+        const queryIndex = pathWithoutHash.indexOf('?')
+        const pathname = queryIndex === -1 ? pathWithoutHash : pathWithoutHash.slice(0, queryIndex)
+        const existingPairs =
+            queryIndex === -1
+                ? []
+                : pathWithoutHash
+                      .slice(queryIndex + 1)
+                      .split('&')
+                      .filter((pair) => {
+                          if (!pair) return false
+                          const key = pair.split('=')[0]
+                          if (querySite && site && key === 'site') return false
+                          if (queryLocale && locale && key === 'locale') return false
+                          return true
+                      })
+
+        const searchParams = new URLSearchParams()
+        querySite && site && searchParams.append('site', site)
+        queryLocale && locale && searchParams.append('locale', locale)
+        const queryString = [...existingPairs, searchParams.toString()].join('&')
+
+        return `${sitePath}${localePath}${pathname}?${queryString}${hash}`
     }
 }
 
@@ -272,6 +291,9 @@ export const removeQueryParamsFromPath = (path, keys) => {
 export const removeSiteLocaleFromPath = (pathName = '') => {
     let {siteRef, localeRef} = getParamsFromPath(pathName)
 
+    const basePath = getRouterBasePath()
+    pathName = removeBasePathFromPath(pathName, basePath)
+
     // remove the site alias from the current pathName
     if (siteRef) {
         pathName = pathName.replace(new RegExp(`/${siteRef}`, 'g'), '')
@@ -282,4 +304,142 @@ export const removeSiteLocaleFromPath = (pathName = '') => {
     }
 
     return pathName
+}
+
+/**
+ * Widget `onNavigate` may pass an absolute same-origin URL; `useNavigation`
+ * expects a path and will re-apply site/locale itself.
+ *
+ * @param {string} url
+ * @returns {string|null}
+ */
+export const toStorefrontNavigatePath = (url) => {
+    if (!url) return null
+
+    try {
+        const parsed = new URL(url, 'http://storefront.local')
+        return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/'
+    } catch {
+        return null
+    }
+}
+
+/**
+ * Encodes a string to work around server-side double-decoding issues.
+ *
+ * This function applies a second level of URL encoding to handle cases where the server
+ * performs double URL decoding, which can cause issues with special characters
+ * in address names and other URL parameters.
+ *
+ * This utility is centralized in one place so that if the server-side double-decoding
+ * issue is fixed in the future, we can easily revert all usages by simply changing
+ * this function to return the input unchanged or removing the encoding entirely.
+ *
+ * @param {string} input - The string that is double double-decoded on the server
+ * @returns {string} The encoded string
+ * @example
+ * import {serverSafeEncode} from '/path/to/utils/url'
+ *
+ * serverSafeEncode('My Address & Co.')
+ * // Returns: 'My%20Address%20%26%20Co.'
+ *
+ * @warning Only use this function when you know the server will double-decode
+ *          URL components. This is a workaround for server-side behavior that
+ *          is out of your control.
+ */
+export const serverSafeEncode = (input) => {
+    // WARNING: only use this because server double-decodes URL components
+    return encodeURIComponent(input)
+}
+
+/** Last-label patterns that mark a "host" as really a filename, not an external host. */
+const FILENAME_HOST =
+    /\.(html?|php|aspx?|jsp|css|js|mjs|cjs|json|xml|txt|pdf|png|jpe?g|gif|svg|webp|ico)$/i
+
+/**
+ * A parsed URL is a safe external href only if it is http(s), carries NO userinfo,
+ * and resolves to a plausible public host. Userinfo is rejected because
+ * `new URL('https://www.carrier.com@evil.com')` parses `evil.com` as the host and
+ * `www.carrier.com` as the username — the href would read like the carrier but
+ * navigate elsewhere. A host with no dot, an empty label (`a..b`), or one that looks
+ * like a bare filename (`data.html`) isn't a real external host.
+ *
+ * @param {URL} url - A parsed URL
+ * @returns {boolean} Whether the URL is a safe external href
+ */
+const isSafeExternalUrl = (url) => {
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+    if (url.username || url.password) return false
+    const host = url.hostname
+    if (!host.includes('.')) return false
+    if (!host.split('.').every((label) => label.length > 0)) return false
+    if (FILENAME_HOST.test(host)) return false
+    return true
+}
+
+/**
+ * Normalize a possibly scheme-less external URL (e.g. a carrier tracking URL) into
+ * a safe, absolute http(s) URL for an `href`. Prepends `https://` to a scheme-less
+ * value so the browser doesn't treat it as a path relative to the current page.
+ *
+ * A result is returned only when it passes `isSafeExternalUrl` (http(s), no userinfo,
+ * plausible host); unsafe/non-web values (`javascript:`, `data:`, `mailto:`, userinfo
+ * spoofs, internal/relative paths, bare filenames, …) and non-string input return
+ * `undefined` so callers render an inactive link. Pair the link with
+ * `target="_blank"` and an explicit `rel="noopener noreferrer"`. Chakra's
+ * `isExternal` alone only emits `rel="noopener"`, which still leaks the order
+ * page URL as the `Referer` to the carrier host — pass `rel` explicitly to add
+ * `noreferrer`.
+ *
+ * @param {*} input - The raw URL (may be scheme-less; non-strings return undefined)
+ * @returns {string|undefined} An absolute http(s) URL, or `undefined` if unsafe/unusable
+ * @example
+ * ensureExternalUrl('www.carrier.com/t') // 'https://www.carrier.com/t'
+ * ensureExternalUrl('https://www.ups.com@evil.com') // undefined (host is evil.com)
+ * ensureExternalUrl('javascript:alert(1)') // undefined
+ * ensureExternalUrl('/account/orders/1') // undefined
+ */
+export const ensureExternalUrl = (input) => {
+    if (typeof input !== 'string') return undefined
+
+    // Backslashes never appear in a real carrier URL; the WHATWG parser treats `\`
+    // as `/`, so a value like `https:\\evil.com` would smuggle in an authority.
+    if (input.includes('\\')) return undefined
+
+    // Reject relative / app-internal paths on the RAW input, before stripping (allow
+    // protocol-relative "//host"). Pre-strip so a control char between slashes
+    // (e.g. "/\x00/evil.com") can't collapse into "//host" and evade this guard.
+    if (input.startsWith('/') && !input.startsWith('//')) return undefined
+    if (input.startsWith('.')) return undefined
+
+    // eslint-disable-next-line no-control-regex -- strip control chars so they can't smuggle past the checks
+    const sanitized = input.replace(/[\x00-\x1f\x7f]/g, '').trim()
+    if (!sanitized) return undefined
+
+    try {
+        // A real scheme (`https:`, `javascript:`, `mailto:`) parses to a dot-less
+        // protocol; a scheme-less `host:port` (`carrier.com:8080`) mis-parses to a
+        // dotted protocol — only the former should be validated/rejected as-is.
+        const parsed = new URL(sanitized)
+        if (!parsed.protocol.replace(/:$/, '').includes('.')) {
+            return isSafeExternalUrl(parsed) ? parsed.toString() : undefined
+        }
+        // Dotted protocol WITH an authority (`attacker.com://ups.com/t`) is a host-confusion
+        // spoof — the real host is `ups.com` but it reads like `attacker.com`. It must NOT fall
+        // through to be re-prepended (which would yield `https://attacker.com//ups.com/t`). A
+        // genuine scheme-less `host:port` has an EMPTY host on this parse (`carrier.com:8080` →
+        // host ``), so only the empty-host form is allowed through to the prepend path.
+        if (parsed.host) return undefined
+    } catch {
+        // no scheme — fall through to prepend
+    }
+
+    // Scheme-less (`www.carrier.com/t`, `//carrier.com`, `carrier.com:8080`) → prepend https.
+    const candidate = sanitized.startsWith('//') ? `https:${sanitized}` : `https://${sanitized}`
+    try {
+        const fixed = new URL(candidate)
+        return isSafeExternalUrl(fixed) ? fixed.toString() : undefined
+    } catch {
+        return undefined
+    }
 }

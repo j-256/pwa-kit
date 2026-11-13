@@ -13,6 +13,7 @@ import {Code as ChakraCode} from '@chakra-ui/react'
 //import useEinstein from '@salesforce/retail-react-app/app/hooks/use-einstein'
 import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
 import {useProductSearch, useDNT} from '@salesforce/commerce-sdk-react'
+import {isHydrated} from '../../utils/utils'
 
 const SLOW_REQUEST_DURATION = 3000
 
@@ -29,6 +30,7 @@ const TestPage = () => {
 
     // DNT (Do Not Track)
     const {selectedDnt, effectiveDnt, updateDnt} = useDNT()
+    const hydrated = isHydrated()
     const [dntLoading, setDntLoading] = useState(false)
     const handleSetDnt = async (value) => {
         setDntLoading(true)
@@ -87,11 +89,21 @@ const TestPage = () => {
         {label: 'Site ID', value: site?.id || <em>(none)</em>},
         {
             label: 'DNT Selected',
-            value: typeof selectedDnt === 'boolean' ? selectedDnt.toString() : <em>(unset)</em>
+            value:
+                hydrated && typeof selectedDnt === 'boolean' ? (
+                    selectedDnt.toString()
+                ) : (
+                    <em>(unset)</em>
+                )
         },
         {
             label: 'DNT Effective',
-            value: typeof effectiveDnt === 'boolean' ? effectiveDnt.toString() : <em>(unset)</em>
+            value:
+                hydrated && typeof effectiveDnt === 'boolean' ? (
+                    effectiveDnt.toString()
+                ) : (
+                    <em>(unset)</em>
+                )
         }
     ]
 

@@ -12,21 +12,40 @@
  * To ensure that feature work correctly, we test our code with multi-site config in mind, so we created this mock config.
  * A single-site, single-locale config is a special case of multi-site case.
  */
+const commerceAgentSettings = {
+    enabled: 'false',
+    askAgentOnSearch: 'false',
+    embeddedServiceName: 'MIAW_Guided_Shopper_production',
+    embeddedServiceEndpoint: 'https://myorg.salesforce.com/ESWMIAWGuidedShopper',
+    scriptSourceUrl: 'https://myorg.salesforce.com/ESWMIAWGuidedShopper/assets/js/bootstrap.min.js',
+    scrt2Url: 'https://myorg.salesforce.com-scrt.com',
+    salesforceOrgId: '00DSB00000MJ7YH',
+    commerceOrgId: 'f_ecom_zzeu_052',
+    siteId: 'RefArchGlobal'
+}
+
 module.exports = {
     app: {
+        commerceAgent: commerceAgentSettings,
         url: {
             locale: 'path',
             site: 'path',
             showDefaults: true
         },
         login: {
+            tokenLength: 8,
             passwordless: {
                 enabled: false,
-                callbackURI: 'https://webhook.site/27761b71-50c1-4097-a600-21a3b89a546c'
+                mode: 'email',
+                landingPath: '/passwordless-login-landing'
             },
             social: {
                 enabled: false,
                 idps: ['google', 'apple']
+            },
+            resetPassword: {
+                mode: 'email',
+                landingPath: '/reset-password-landing'
             }
         },
         siteAliases: {
@@ -95,6 +114,22 @@ module.exports = {
             // This is temporary and is meant as a placeholder until there is a mechanism for reading
             // the is_production property from an MRT target
             isProduction: false
+        },
+        dataCloudAPI: {
+            appSourceId: '7ae070a6-f4ec-4def-a383-d9cacc3f20a1',
+            tenantId: 'g82wgnrvm-ywk9dggrrw8mtggy.pc-rnd'
+        },
+        // One Click Checkout: Saves shipping/payment for returning shoppers. Requires: (1) Captcha
+        // for passwordless login, (2) OTP for email changes. See config/default.js for full notes.
+        oneClickCheckout: {
+            enabled: false
+        },
+        storeLocatorEnabled: true,
+        multishipEnabled: true,
+        sfPayments: {
+            enabled: true,
+            sdkUrl: '',
+            metadataUrl: ''
         }
     },
     // This list contains server-side only libraries that you don't want to be compiled by webpack
@@ -117,7 +152,7 @@ module.exports = {
     ],
     // Additional parameters that configure Express app behavior.
     ssrParameters: {
-        ssrFunctionNodeVersion: '22.x',
+        ssrFunctionNodeVersion: '24.x',
         proxyConfigs: [
             {
                 host: 'localhost:8888',

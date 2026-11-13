@@ -15,7 +15,9 @@ const ESM_PACKAGES = [
     'nanoid',
     'query-string',
     'react-intl',
-    'split-on-first'
+    'split-on-first',
+    '@salesforce/cc-datacloud-typescript',
+    '@salesforce/storefront-next-runtime'
 ].join('|')
 const ESM_NODE_MODULE_PATTERN = `^.+/node_modules/(${ESM_PACKAGES})/.+\\.js$`
 const ESM_NODE_MODULE_TRANSFORM = [
@@ -42,7 +44,21 @@ module.exports = {
         '^@tanstack/react-query$':
             '<rootDir>/node_modules/@tanstack/react-query/build/lib/index.js',
         '^is-what$': '<rootDir>/node_modules/is-what/dist/cjs/index.cjs',
-        '^copy-anything$': '<rootDir>/node_modules/copy-anything/dist/cjs/index.cjs'
+        '^copy-anything$': '<rootDir>/node_modules/copy-anything/dist/cjs/index.cjs',
+        '^@salesforce/cc-datacloud-typescript$':
+            '<rootDir>/node_modules/@salesforce/cc-datacloud-typescript/dist/index.js',
+        '^@salesforce/storefront-next-runtime/design/react/core$':
+            '<rootDir>/node_modules/@salesforce/storefront-next-runtime/dist/design-react-core.js',
+        '^@salesforce/storefront-next-runtime/design/react$':
+            '<rootDir>/node_modules/@salesforce/storefront-next-runtime/dist/design-react.js',
+        '^@salesforce/storefront-next-runtime/design$':
+            '<rootDir>/node_modules/@salesforce/storefront-next-runtime/dist/design.js',
+        '^@salesforce/storefront-next-runtime/design/mode$':
+            '<rootDir>/node_modules/@salesforce/storefront-next-runtime/dist/design-mode.js',
+        '^@salesforce/storefront-next-runtime/scapi$':
+            '<rootDir>/node_modules/@salesforce/storefront-next-runtime/dist/scapi.js',
+        '^@salesforce/storefront-next-runtime/design/styles\\.css$':
+            '<rootDir>/app/mocks/empty-mock.js'
     },
     setupFilesAfterEnv: [path.join(__dirname, 'jest-setup.js')],
     collectCoverageFrom: [

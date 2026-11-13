@@ -12,20 +12,35 @@ import PropTypes from 'prop-types'
 
 import theme from '@salesforce/retail-react-app/app/theme'
 import {AddToCartModalProvider} from '@salesforce/retail-react-app/app/hooks/use-add-to-cart-modal'
+import {BonusProductSelectionModalProvider} from '@salesforce/retail-react-app/app/hooks/use-bonus-product-selection-modal'
 import {ServerContext} from '@salesforce/pwa-kit-react-sdk/ssr/universal/contexts'
 import {IntlProvider} from 'react-intl'
 import {CommerceApiProvider} from '@salesforce/commerce-sdk-react'
-import {PageContext, Region} from '@salesforce/commerce-sdk-react/components'
+import {PageContext, Region, registry} from '@salesforce/commerce-sdk-react/page-designer'
 import {withReactQuery} from '@salesforce/pwa-kit-react-sdk/ssr/universal/components/with-react-query'
 import fallbackMessages from '@salesforce/retail-react-app/app/static/translations/compiled/en-GB.json'
 import mockConfig from '@salesforce/retail-react-app/config/mocks/default'
 // Contexts
-import {CurrencyProvider, MultiSiteProvider} from '@salesforce/retail-react-app/app/contexts'
+import {
+    CurrencyProvider,
+    MultiSiteProvider,
+    StoreLocatorProvider
+} from '@salesforce/retail-react-app/app/contexts'
 
 import {createUrlTemplate} from '@salesforce/retail-react-app/app/utils/url'
 import {getSiteByReference} from '@salesforce/retail-react-app/app/utils/site-utils'
+import {
+    STORE_LOCATOR_RADIUS,
+    STORE_LOCATOR_RADIUS_UNIT,
+    STORE_LOCATOR_DEFAULT_COUNTRY,
+    STORE_LOCATOR_DEFAULT_COUNTRY_CODE,
+    STORE_LOCATOR_DEFAULT_POSTAL_CODE,
+    STORE_LOCATOR_DEFAULT_PAGE_SIZE,
+    STORE_LOCATOR_SUPPORTED_COUNTRIES
+} from '@salesforce/retail-react-app/app/constants'
 import jwt from 'jsonwebtoken'
 import userEvent from '@testing-library/user-event'
+import Cookies from 'js-cookie'
 // This JWT's payload is special
 // it includes 3 fields that commerce-sdk-react cares:
 // exp, isb and sub
@@ -121,6 +136,16 @@ export const TestProviders = ({
         locale.alias || locale.id
     )
 
+    const storeLocatorConfig = {
+        radius: STORE_LOCATOR_RADIUS,
+        radiusUnit: STORE_LOCATOR_RADIUS_UNIT,
+        defaultCountry: STORE_LOCATOR_DEFAULT_COUNTRY,
+        defaultCountryCode: STORE_LOCATOR_DEFAULT_COUNTRY_CODE,
+        defaultPostalCode: STORE_LOCATOR_DEFAULT_POSTAL_CODE,
+        defaultPageSize: STORE_LOCATOR_DEFAULT_PAGE_SIZE,
+        supportedCountries: STORE_LOCATOR_SUPPORTED_COUNTRIES
+    }
+
     return (
         <ServerContext.Provider value={{}}>
             <IntlProvider locale={locale.id} defaultLocale={DEFAULT_LOCALE} messages={messages}>
@@ -134,12 +159,19 @@ export const TestProviders = ({
                         proxy={`${window.location.origin}/${commerceApiConfig.proxyPath}`}
                         redirectURI={`${window.location.origin}/testcallback`}
                         fetchedToken={bypassAuth ? (isGuest ? guestToken : registerUserToken) : ''}
+                        clientSecret={'test-client-secret'}
                     >
                         <CurrencyProvider currency={DEFAULT_CURRENCY}>
                             <Router>
-                                <ChakraProvider theme={theme}>
-                                    <AddToCartModalProvider>{children}</AddToCartModalProvider>
-                                </ChakraProvider>
+                                <StoreLocatorProvider config={storeLocatorConfig}>
+                                    <ChakraProvider theme={theme}>
+                                        <AddToCartModalProvider>
+                                            <BonusProductSelectionModalProvider>
+                                                {children}
+                                            </BonusProductSelectionModalProvider>
+                                        </AddToCartModalProvider>
+                                    </ChakraProvider>
+                                </StoreLocatorProvider>
                             </Router>
                         </CurrencyProvider>
                     </CommerceApiProvider>
@@ -173,6 +205,16 @@ TestProviders.propTypes = {
 export const renderWithProviders = (children, options) => {
     const TestProvidersWithDataAPI = withReactQuery(TestProviders, {
         queryClientConfig: {
+            // Silence react-query's default error logging. Many tests intentionally
+            // leave requests unmocked; those surface as caught query errors that
+            // react-query dumps to console.error (full Response objects), flooding
+            // CI logs with noise that isn't a test failure. See react-query v4 docs
+            // on providing a custom logger for tests.
+            logger: {
+                log: () => {},
+                warn: () => {},
+                error: () => {}
+            },
             defaultOptions: {
                 queries: {
                     retry: false,
@@ -248,12 +290,50 @@ export const withPageProvider = (Component, options) => {
         }
     }
     const wrappedComponentName = Component.displayName || Component.name
-    const WrappedComponent = (props) => (
-        <PageContext.Provider {...providerProps}>
-            <Component {...props} />
-        </PageContext.Provider>
-    )
+    const WrappedComponent = (props) => {
+        // Register mock components in the registry for any typeIds found in regions.
+        // The new Region/Component pipeline uses registry.getComponent() instead of PageContext.
+        const MockComponent = (mockProps) => (
+            <div>
+                <b>{mockProps.typeId}</b>
+            </div>
+        )
+        const collectTypeIds = (regions) => {
+            const typeIds = new Set()
+            regions?.forEach((region) => {
+                region.components?.forEach((comp) => {
+                    if (comp.typeId) typeIds.add(comp.typeId)
+                })
+            })
+            return typeIds
+        }
+        // eslint-disable-next-line react/prop-types
+        collectTypeIds(props.regions).forEach((typeId) => {
+            if (!registry.getComponent(typeId)) {
+                registry.registerComponent(typeId, MockComponent)
+            }
+        })
+
+        return (
+            <PageContext.Provider {...providerProps}>
+                <Component {...props} />
+            </PageContext.Provider>
+        )
+    }
     WrappedComponent.displayName = `withRouter(${wrappedComponentName})`
 
     return WrappedComponent
+}
+
+/**
+ * Clears all cookies. Useful for test cleanup to ensure clean auth state.
+ * @returns {void}
+ */
+export const clearAllCookies = () => {
+    document.cookie.split(';').forEach((cookie) => {
+        const name = cookie.split('=')[0].trim()
+        if (name) {
+            Cookies.remove(name, {path: '/'})
+        }
+    })
 }

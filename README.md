@@ -19,6 +19,12 @@ Developers don't have to worry about the underlying infrastructure, whether they
 - Node 22.9 or later on major 22, or Node 24
 - npm 11.19
 
+## Upstream source
+
+The copied storefront source tracks [Retail React App 11.0.0 and PWA Kit 3.22.0](https://github.com/SalesforceCommerceCloud/pwa-kit/releases/tag/v3.22.0), with Commerce SDK React 6.0.0. Local pages, backend mappings, and private SLAS authentication are retained. See [upstream upgrades and backend rollout](docs/upstream-upgrade.md) for source ownership and verification.
+
+Password reset uses the bundled [`app_pwakit_base` cartridge](cartridges/app_pwakit_base/README.md) for transactional email. Each backend needs the cartridge, its metadata, a dedicated notify SLAS client, and server-side notify credentials before reset emails can be delivered. Updating the storefront source alone does not install these prerequisites.
+
 ## Get Started
 
 Install the supported Node release, install the locked dependency tree, and start the development server:
@@ -55,7 +61,7 @@ DEPLOY_TARGET=sbx
 PWA_KIT_SLAS_CLIENT_SECRET=${SLAS_PRIVATE_CLIENT_SECRET_<instance>}
 ```
 
-Precedence per key: the files fill only what your environment has not already set, so a shell export or an inline `VAR=x npm start` wins over the files; among the files, `.env.<target>` overrides `.env`. `PWA_KIT_SLAS_CLIENT_SECRET` is the exception, always taking the file value over an ambient shell value so a stale export cannot shadow it. Switch targets per run with `DEPLOY_TARGET=default npm start`; see [Switching backend instances](#switching-backend-instances) for the token-cache caveat.
+Precedence per key: the files fill only what your environment has not already set, so a shell export or an inline `VAR=x npm start` wins over the files; among the files, `.env.<target>` overrides `.env`. `PWA_KIT_SLAS_CLIENT_SECRET`, `PWA_KIT_NOTIFY_SLAS_CLIENT_ID`, and `PWA_KIT_NOTIFY_SLAS_CLIENT_SECRET` always take a nonempty file value over an ambient shell value so credentials from another backend cannot shadow the selected target. Switch targets per run with `DEPLOY_TARGET=default npm start`; see [Switching backend instances](#switching-backend-instances) for the token-cache caveat.
 
 ### Switching backend instances
 

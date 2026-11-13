@@ -42,15 +42,19 @@ import {
     ChevronDownIcon,
     HeartIcon,
     SignoutIcon,
-    StoreIcon
+    StoreIcon,
+    SparkleIcon
 } from '@salesforce/retail-react-app/app/components/icons'
 
 import {navLinks, messages} from '@salesforce/retail-react-app/app/pages/account/constant'
 import useNavigation from '@salesforce/retail-react-app/app/hooks/use-navigation'
+import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
 import LoadingSpinner from '@salesforce/retail-react-app/app/components/loading-spinner'
 import {HideOnDesktop, HideOnMobile} from '@salesforce/retail-react-app/app/components/responsive'
 import {isHydrated, noop} from '@salesforce/retail-react-app/app/utils/utils'
 import {STORE_LOCATOR_IS_ENABLED} from '@salesforce/retail-react-app/app/constants'
+import {getCommerceAgentConfig} from '@salesforce/retail-react-app/app/utils/config-utils'
+import {clearRememberedAuthEmails} from '@salesforce/retail-react-app/app/utils/auth-utils'
 const IconButtonWithRegistration = withRegistration(IconButton)
 
 /**
@@ -96,6 +100,7 @@ const SearchBar = (props) => {
  * @param   {object} props.searchInputRef reference of the search input
  * @param   {func} props.onMyAccountClick click event handler for my account button
  * @param   {func} props.onMyCartClick click event handler for my cart button
+ * @param   {func} props.onAgentClick click event handler for agent button
  * @return  {React.ReactElement} - Header component
  */
 const Header = ({
@@ -106,6 +111,7 @@ const Header = ({
     onMyCartClick = noop,
     onWishlistClick = noop,
     onStoreLocatorClick = noop,
+    onAgentClick = noop,
     ...props
 }) => {
     const intl = useIntl()
@@ -117,6 +123,9 @@ const Header = ({
     const {isRegistered} = useCustomerType()
     const logout = useAuthHelper(AuthHelpers.Logout)
     const navigate = useNavigation()
+    const storeLocatorEnabled = getConfig()?.app?.storeLocatorEnabled ?? STORE_LOCATOR_IS_ENABLED
+    const commerceAgentConfig = getCommerceAgentConfig()
+    const showLaunchAgentButton = commerceAgentConfig?.enableAgentFromHeader === 'true'
     const {
         getButtonProps: getAccountMenuButtonProps,
         getDisclosureProps: getAccountMenuDisclosureProps,
@@ -132,9 +141,17 @@ const Header = ({
     const hasEnterPopoverContent = useRef()
 
     const styles = useMultiStyleConfig('Header')
+    const {oneClickCheckout = {}} = getConfig().app || {}
+    const isOneClickCheckoutEnabled = oneClickCheckout.enabled
+
+    // Filter navigation links based on 1CC configuration
+    const filteredNavLinks = isOneClickCheckoutEnabled
+        ? navLinks
+        : navLinks.filter((link) => link.name !== 'payments')
 
     const onSignoutClick = async () => {
         setShowLoading(true)
+        clearRememberedAuthEmails()
         await logout.mutateAsync()
         navigate('/login')
         setShowLoading(false)
@@ -156,10 +173,14 @@ const Header = ({
     }
 
     return (
-        <Box {...styles.container} {...props}>
+        <Box as="header" role="banner" {...styles.container} {...props}>
             <Box {...styles.content}>
                 {showLoading && <LoadingSpinner wrapperStyles={{height: '100vh'}} />}
-                <Flex wrap="wrap" alignItems={['baseline', 'baseline', 'baseline', 'center']}>
+                <Flex
+                    wrap="wrap"
+                    alignItems={['baseline', 'baseline', 'baseline', 'center']}
+                    gap={3}
+                >
                     <IconButton
                         aria-label={intl.formatMessage({
                             id: 'header.button.assistive_msg.menu',
@@ -189,6 +210,19 @@ const Header = ({
                     <HideOnMobile>
                         <SearchBar />
                     </HideOnMobile>
+                    {showLaunchAgentButton && (
+                        <IconButton
+                            icon={<SparkleIcon />}
+                            aria-label={intl.formatMessage({
+                                id: 'header.button.assistive_msg.ask_shopping_agent',
+                                defaultMessage: 'Ask Shopping Agent'
+                            })}
+                            variant="unstyled"
+                            {...styles.icons}
+                            {...styles.agentIcon}
+                            onClick={onAgentClick}
+                        />
+                    )}
                     <IconButtonWithRegistration
                         icon={<AccountIcon />}
                         aria-label={intl.formatMessage({
@@ -252,7 +286,7 @@ const Header = ({
                                 <PopoverBody>
                                     <Box as="nav">
                                         <Stack spacing={0} as="ul" data-testid="account-detail-nav">
-                                            {navLinks.map((link) => {
+                                            {filteredNavLinks.map((link) => {
                                                 const LinkIcon = link.icon
                                                 return (
                                                     <Box
@@ -311,7 +345,7 @@ const Header = ({
                         {...styles.wishlistIcon}
                         onClick={onWishlistClick}
                     />
-                    {STORE_LOCATOR_IS_ENABLED && (
+                    {storeLocatorEnabled && (
                         <IconButton
                             aria-label={intl.formatMessage({
                                 defaultMessage: 'Store Locator',
@@ -360,6 +394,7 @@ Header.propTypes = {
     onWishlistClick: PropTypes.func,
     onMyCartClick: PropTypes.func,
     onStoreLocatorClick: PropTypes.func,
+    onAgentClick: PropTypes.func,
     searchInputRef: PropTypes.oneOfType([
         PropTypes.func,
         PropTypes.shape({current: PropTypes.elementType})

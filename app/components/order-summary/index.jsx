@@ -31,6 +31,8 @@ import CartItemVariantPrice from '@salesforce/retail-react-app/app/components/it
 import PromoPopover from '@salesforce/retail-react-app/app/components/promo-popover'
 import {useProducts} from '@salesforce/commerce-sdk-react'
 import {BasketIcon} from '@salesforce/retail-react-app/app/components/icons'
+import {consolidateDuplicateBonusProducts} from '@salesforce/retail-react-app/app/utils/bonus-product/cart'
+import {isCouponApplied} from '@salesforce/retail-react-app/app/utils/coupon-utils'
 
 const CartItems = ({basket}) => {
     const totalItems = basket?.productItems?.reduce((acc, item) => acc + item.quantity, 0) || 0
@@ -72,32 +74,39 @@ const CartItems = ({basket}) => {
                 </AccordionButton>
                 <AccordionPanel px={0} py={4}>
                     <Stack spacing={5} align="flex-start" divider={<Divider />}>
-                        {basket.productItems?.map((product, idx) => {
-                            const variant = {
-                                ...product,
-                                ...(products && products[product.productId]),
-                                price: product.price
-                            }
-                            return (
-                                <ItemVariantProvider
-                                    key={product.productId}
-                                    index={idx}
-                                    variant={variant}
-                                >
-                                    <Flex width="full" alignItems="flex-start">
-                                        <CartItemVariantImage width="80px" mr={2} />
-                                        <Stack width="full" spacing={1} marginTop="-3px">
-                                            <CartItemVariantName />
-                                            <CartItemVariantAttributes includeQuantity />
-                                            <CartItemVariantPrice
-                                                baseDirection="row"
-                                                currency={basket?.currency}
-                                            />
-                                        </Stack>
-                                    </Flex>
-                                </ItemVariantProvider>
+                        {(() => {
+                            const consolidatedItems = consolidateDuplicateBonusProducts(
+                                basket.productItems || []
                             )
-                        })}
+                            return consolidatedItems.map((product, idx) => {
+                                const variant = {
+                                    ...product,
+                                    ...(products && products[product.productId]),
+                                    price: product.price
+                                }
+                                return (
+                                    <ItemVariantProvider
+                                        key={`order-summary-item-${product.productId}-${
+                                            product.itemId || idx
+                                        }`}
+                                        index={idx}
+                                        variant={variant}
+                                    >
+                                        <Flex width="full" alignItems="flex-start">
+                                            <CartItemVariantImage width="80px" mr={2} />
+                                            <Stack width="full" spacing={1} marginTop="-3px">
+                                                <CartItemVariantName />
+                                                <CartItemVariantAttributes includeQuantity />
+                                                <CartItemVariantPrice
+                                                    baseDirection="row"
+                                                    currency={basket?.currency}
+                                                />
+                                            </Stack>
+                                        </Flex>
+                                    </ItemVariantProvider>
+                                )
+                            })
+                        })()}
 
                         <Button as={Link} to="/cart" variant="link" width="full" color="blue.700">
                             <FormattedMessage
@@ -130,6 +139,11 @@ const OrderSummary = ({
     }
     const shippingItem = basket.shippingItems?.[0]
     const hasShippingPromos = shippingItem?.priceAdjustments?.length > 0
+
+    // SCAPI parks valid-but-ineligible coupons on the basket with a non-applied
+    // statusCode (e.g. 'no_applicable_promotion'); only surface coupons that
+    // actually discount the order so we don't show a phantom "applied" promotion.
+    const appliedCoupons = basket.couponItems?.filter(isCouponApplied) ?? []
 
     return (
         <Stack data-testid="sf-order-summary" spacing={5}>
@@ -214,9 +228,7 @@ const OrderSummary = ({
                             )}
                         </Flex>
 
-                        {shippingItem?.priceAdjustments?.some(
-                            ({appliedDiscount}) => appliedDiscount?.type === 'free'
-                        ) ? (
+                        {basket.shippingTotal === 0 ? (
                             <Text
                                 as="span"
                                 color="green.700"
@@ -253,7 +265,10 @@ const OrderSummary = ({
                             </Text>
                         ) : (
                             <Text fontSize={fontSize} color="gray.700">
-                                TBD
+                                <FormattedMessage
+                                    defaultMessage="TBD"
+                                    id="order_summary.label.tax_tbd"
+                                />
                             </Text>
                         )}
                     </Flex>
@@ -293,7 +308,7 @@ const OrderSummary = ({
                         </Text>
                     </Flex>
 
-                    {basket.couponItems?.length > 0 && (
+                    {appliedCoupons.length > 0 && (
                         <Stack
                             p={4}
                             border="1px solid"
@@ -309,7 +324,7 @@ const OrderSummary = ({
                                 :
                             </Text>
                             <Stack>
-                                {basket.couponItems.map((item) => (
+                                {appliedCoupons.map((item) => (
                                     <Flex key={item.couponItemId} alignItems="center">
                                         <Text flex="1" fontSize="sm" color="gray.800">
                                             {item.code}

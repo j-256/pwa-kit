@@ -13,7 +13,6 @@ import {
     Heading,
     Text,
     Stack,
-    Badge,
     Flex,
     Button,
     Divider,
@@ -32,6 +31,7 @@ import {ChevronRightIcon, ReceiptIcon} from '@salesforce/retail-react-app/app/co
 import Pagination from '@salesforce/retail-react-app/app/components/pagination'
 import PropTypes from 'prop-types'
 import {DEFAULT_ORDERS_SEARCH_PARAMS} from '@salesforce/retail-react-app/app/constants'
+import OrderStatusBadge from '@salesforce/retail-react-app/app/components/order-status-badge'
 
 const OrderProductImages = ({productItems}) => {
     const ids = productItems.map((item) => item.productId).join(',') ?? ''
@@ -88,9 +88,10 @@ const AccountOrderHistory = () => {
     const searchParams = useSearchParams(DEFAULT_ORDERS_SEARCH_PARAMS)
     const {limit, offset} = searchParams[0]
 
+    // expand: 'oms' returns order data from OMS if successfully ingested, otherwise from ECOM
     const {data: {data: orders, ...paging} = {}, isLoading} = useCustomerOrders(
         {
-            parameters: {customerId, limit, offset}
+            parameters: {customerId, limit, offset, expand: 'oms'}
         },
         {enabled: onClient && !!customerId}
     )
@@ -166,7 +167,7 @@ const AccountOrderHistory = () => {
                                                 fontSize={{base: 'sm', lg: 'md'}}
                                             >
                                                 <FormattedMessage
-                                                    defaultMessage="View details"
+                                                    defaultMessage="View Details"
                                                     id="account_order_history.link.view_details"
                                                 />
                                             </Button>
@@ -180,7 +181,7 @@ const AccountOrderHistory = () => {
                                                 values={{orderNumber: order.orderNo}}
                                             />
                                         </Text>
-                                        <Badge colorScheme="green">{order.status}</Badge>
+                                        <OrderStatusBadge order={order} />
                                     </Stack>
                                 </Box>
                                 <Grid templateColumns={{base: 'repeat(auto-fit, 88px)'}} gap={4}>
@@ -194,14 +195,14 @@ const AccountOrderHistory = () => {
                                     divider={
                                         <Divider
                                             visibility={{base: 'hidden', lg: 'visible'}}
-                                            orientation={{lg: 'vertical'}}
+                                            orientation={'vertical'}
                                             h={{base: 0, lg: 4}}
                                         />
                                     }
                                 >
                                     <Text>
                                         <FormattedMessage
-                                            defaultMessage="{count} items"
+                                            defaultMessage="{count, plural, one {# item} other {# items}}"
                                             id="account_order_history.label.num_of_items"
                                             description="Number of items in order"
                                             values={{count: order.productItems.length}}
@@ -219,7 +220,12 @@ const AccountOrderHistory = () => {
                                             defaultMessage="Shipped to: {name}"
                                             id="account_order_history.label.shipped_to"
                                             values={{
-                                                name: `${order.shipments[0].shippingAddress.firstName} ${order.shipments[0].shippingAddress.lastName}`
+                                                name:
+                                                    order.shipments[0].shippingAddress.firstName &&
+                                                    order.shipments[0].shippingAddress.lastName
+                                                        ? `${order.shipments[0].shippingAddress.firstName} ${order.shipments[0].shippingAddress.lastName}`
+                                                        : order.shipments[0].shippingAddress
+                                                              .fullName
                                             }}
                                         />
                                     </Text>

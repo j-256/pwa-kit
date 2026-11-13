@@ -41,9 +41,13 @@ import useNavigation from '@salesforce/retail-react-app/app/hooks/use-navigation
 import LoadingSpinner from '@salesforce/retail-react-app/app/components/loading-spinner'
 import useMultiSite from '@salesforce/retail-react-app/app/hooks/use-multi-site'
 import useEinstein from '@salesforce/retail-react-app/app/hooks/use-einstein'
+import useDataCloud from '@salesforce/retail-react-app/app/hooks/use-datacloud'
 import {useAuthHelper, AuthHelpers} from '@salesforce/commerce-sdk-react'
 import {useCurrentCustomer} from '@salesforce/retail-react-app/app/hooks/use-current-customer'
 import {isHydrated} from '@salesforce/retail-react-app/app/utils/utils'
+import AccountPayments from '@salesforce/retail-react-app/app/pages/account/payments'
+import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
+import {clearRememberedAuthEmails} from '@salesforce/retail-react-app/app/utils/auth-utils'
 
 const onClient = typeof window !== 'undefined'
 const LogoutButton = ({onClick}) => {
@@ -94,15 +98,26 @@ const Account = () => {
     const [showLoading, setShowLoading] = useState(false)
 
     const einstein = useEinstein()
+    const dataCloud = useDataCloud()
 
     const {buildUrl} = useMultiSite()
+    const {oneClickCheckout = {}} = getConfig().app || {}
+    const isOneClickCheckoutEnabled = oneClickCheckout.enabled
+
+    // Filter navigation links based on 1CC configuration
+    const filteredNavLinks = isOneClickCheckoutEnabled
+        ? navLinks
+        : navLinks.filter((link) => link.name !== 'payments')
+
     /**************** Einstein ****************/
     useEffect(() => {
         einstein.sendViewPage(location.pathname)
+        dataCloud.sendViewPage(location.pathname)
     }, [location])
 
     const onSignoutClick = async () => {
         setShowLoading(true)
+        clearRememberedAuthEmails()
         await logout.mutateAsync()
         navigate('/login')
     }
@@ -121,6 +136,9 @@ const Account = () => {
             layerStyle="page"
             paddingTop={[4, 4, 12, 12, 16]}
         >
+            <Heading as="h1" srOnly>
+                <FormattedMessage defaultMessage="My Account" id="account.title.my_account" />
+            </Heading>
             <Seo title="My Account" description="Customer Account Page" />
             <Grid templateColumns={{base: '1fr', lg: '320px 1fr'}} gap={{base: 10, lg: 24}}>
                 {/* small screen nav accordion */}
@@ -156,7 +174,7 @@ const Account = () => {
                                 <AccordionPanel px={4} paddingBottom={4}>
                                     <Flex as="nav" spacing={0} direction="column">
                                         <Stack spacing={0} as="ul" data-testid="account-nav">
-                                            {navLinks.map((link) => (
+                                            {filteredNavLinks.map((link) => (
                                                 <Box
                                                     align="center"
                                                     key={link.name}
@@ -203,7 +221,7 @@ const Account = () => {
                     </Heading>
 
                     <Flex spacing={0} as="nav" data-testid="account-detail-nav" direction="column">
-                        {navLinks.map((link) => {
+                        {filteredNavLinks.map((link) => {
                             const LinkIcon = link.icon
                             return (
                                 <Button
@@ -224,7 +242,9 @@ const Account = () => {
 
                 <Switch>
                     <Route exact path={path}>
-                        <AccountDetail />
+                        <AccountDetail
+                            handleForgotPasswordClick={() => navigate('/reset-password')}
+                        />
                     </Route>
                     <Route exact path={`${path}/wishlist`}>
                         <AccountWishlist />
@@ -235,6 +255,11 @@ const Account = () => {
                     <Route path={`${path}/orders`}>
                         <AccountOrders />
                     </Route>
+                    {isOneClickCheckoutEnabled && (
+                        <Route exact path={`${path}/payments`}>
+                            <AccountPayments />
+                        </Route>
+                    )}
                 </Switch>
             </Grid>
         </Box>

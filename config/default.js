@@ -1,111 +1,278 @@
 /*
- * Copyright (c) 2023, Salesforce, Inc.
+ * Copyright (c) 2021, salesforce.com, inc.
  * All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  */
 /* eslint-disable @typescript-eslint/no-var-requires */
 const sites = require('./sites.js')
+const {parseSettings, validateOtpTokenLength} = require('./utils.js')
+
 module.exports = {
     app: {
-        // This is a private SLAS client environment, so PWA_KIT_SLAS_CLIENT_SECRET
-        // must be set (on its MRT environment, and locally for dev). ssr.js defaults
-        // this to false, so each private-client environment opts in explicitly here
         useSLASPrivateClient: true,
-        // Customize settings for your url
+        // MRT Data Store (opt-in): when true, SSR resolves prefs and serializes `__MRT_DATA_STORE__` in
+        // `#mobify-data`; when false, that key is omitted. See `isMrtDataStoreEnabled` in pwa-kit-runtime.
+        // Set `PWAKIT_MRT_DATA_STORE_ENABLED=true|false` to override without editing files.
+        // Local dev without DynamoDB: use `MRT_DATA_STORE_DEFAULTS` (JSON map of full DAL keys → objects)
+        // and optional `MRT_DATA_STORE_WARN_ON_MISSING=false`. Local data store provided by
+        // @salesforce/mrt-utilities via conditional exports (automatic in development mode).
+        // Demo page + scripted env: `npm run start:mrt-data-store-demo` in this package, route `/demo/mrt-data-store`.
+        mrtDataStore: {
+            enabled: false
+        },
+        commerceAgent: parseSettings(process.env.COMMERCE_AGENT_SETTINGS) || {
+            enabled: 'false',
+            askAgentOnSearch: 'false',
+            embeddedServiceName: '',
+            embeddedServiceEndpoint: '',
+            scriptSourceUrl: '',
+            scrt2Url: '',
+            salesforceOrgId: '',
+            commerceOrgId: '',
+            siteId: '',
+            enableConversationContext: 'false',
+            conversationContext: [],
+            // Widget provider: 'miaw' (default, Salesforce Embedded Messaging) or
+            // 'commerce-client' (Commerce Client widget). Selecting 'commerce-client' uses the
+            // fields below instead of the MIAW embedded-service fields above.
+            provider: 'miaw',
+            // Cimulate CDN version of the Commerce Client messaging UMD bundle (e.g.
+            // '1.18.0'). Resolved into
+            // https://cdn.search.cimulate.ai/copilot-widget/<version>/messaging.umd.js.
+            // Only used when provider === 'commerce-client'.
+            cc_cdnVersion: '',
+            // Optional explicit bundle URL. Overrides cc_cdnVersion when set; use for local
+            // dev (http://localhost:...) or an SFCC self-hosted bundle.
+            commerceClientScriptSourceUrl: '',
+            // Embedded Service developer name for the Commerce Client widget. Falls back
+            // to embeddedServiceName when not set.
+            cc_esDeveloperName: '',
+            // Header text shown at the top of the Commerce Client widget.
+            cc_headerText: '',
+            // Markdown disclaimer shown in the Commerce Client widget. Supports links and
+            // basic markdown (e.g. 'This is AI. See [details](https://example.com).').
+            cc_disclaimerMarkdown: '',
+            // When 'true' (default) the widget renders as a full-height side panel
+            // docked to the configured corner; when 'false' it renders as a standard
+            // floating corner dialog. Forwarded to the widget as `dialogFullHeight`.
+            cc_dialogFullHeight: 'true',
+            // Width of the side panel when cc_dialogFullHeight is 'true'.
+            cc_dialogWidth: '420px',
+            // Corner the widget docks to: 'bottom-left' or 'bottom-right' (default).
+            // Forwarded to the widget as `dialogPosition`.
+            cc_widgetPosition: 'bottom-right',
+            // When 'true', a floating action button is rendered at cc_widgetPosition.
+            // Clicking it opens the Commerce Client shopping agent. Defaults to 'false'.
+            cc_showFab: 'false',
+            // When 'true', storefront content shifts aside for the open side panel
+            // instead of being overlaid by it. Handled template-side by
+            // useCommerceClientPagePush; needs an enabled agent on a full-height
+            // dialog widget (cc_dialogFullHeight 'true') and `lg`+ width.
+            cc_pagePush: 'false',
+            // Optional URL of a logo shown in the widget, forwarded as `logoUrl`.
+            cc_logoUrl: '',
+            // When 'true', the widget opens automatically as the page loads. Forwarded
+            // to the widget as `componentConfig.isOpen`. Defaults to 'false'.
+            cc_isOpen: 'false',
+            // When 'true', the widget logs its events to the console. Forwarded to the
+            // widget as `isDevelopment`. Defaults to 'false'.
+            cc_isDevelopment: 'false',
+            // When 'true', shoppers can escalate the conversation to a human agent.
+            // Forwarded as `messagingConfig.enableEscalationToAgent`. Defaults to 'false'.
+            cc_enableEscalationToAgent: 'false',
+            // When 'true' (default), shoppers can download the chat transcript.
+            // Forwarded as `messagingConfig.enableDownloadTranscript`.
+            cc_enableDownloadTranscript: 'true',
+            // When 'true', shoppers can upload images in the chat. Requires a
+            // Commerce Client bundle that supports image upload (cc_cdnVersion
+            // >= 1.44.0) plus the backend file-upload prerequisites; app/ssr.js
+            // already allows the blob:/data: img-src the previews need. See the
+            // CHANGELOG entry for details. Forwarded as
+            // `messagingConfig.enableImageUpload`. Defaults to 'false'.
+            cc_enableImageUpload: 'false',
+            // Optional URL to customer's component override script. Must use HTTPS;
+            // a non-HTTPS or malformed URL is dropped and the widget keeps its defaults.
+            // The script defines Web Components that replace default product cards, carousels,
+            // and custom action payloads. See Commerce Client override documentation.
+            // This origin is added to the `script-src` CSP directive in app/ssr.js, otherwise
+            // the browser blocks the script before it can register window.CimulateOverrides.
+            // Serving the script from a host other than the one configured here (for example
+            // when the URL varies per environment) means adding that hostname to `script-src`
+            // in app/ssr.js yourself.
+            cc_overridesUrl: ''
+            // Optional: pass `cc_searchConfig` (object) via COMMERCE_AGENT_SETTINGS
+            // to customize the widget search input. Forwarded to the widget as
+            // `searchConfig`: { placeholder, buttonLabel, buttonType, buttonIconUrl }.
+            // Optional: pass `cc_theme` (object) via COMMERCE_AGENT_SETTINGS to override
+            // the widget theme (primaryColor, secondaryColor, backgroundColor, fontColor,
+            // borderColor, fontFamily).
+            // Optional: pass `cc_routingAttributes` (object) via COMMERCE_AGENT_SETTINGS to
+            // forward Agentforce routing attributes to the widget as `routingAttributes`.
+            // Always augmented with `clientVersion` (from `cc_cdnVersion`) and
+            // `isCartMgmtSupported` (`'true'`/`'false'`, default `'false'`) for backend gating.
+            // Optional: pass `cc_overrides` (object) via COMMERCE_AGENT_SETTINGS to map widget
+            // override keys (e.g. `ProductTile`) to custom element tag names, such as
+            // {"ProductTile": "my-product-tile"}. Forwarded to the widget as `overrides`. The
+            // elements must already be registered with customElements.define() before the widget
+            // injects. Mutually exclusive with `cc_overridesUrl` — set one or the other, not
+            // both; when both are set `cc_overrides` wins and the URL is ignored.
+            // Optional: pass `cc_headerConfig` (object) via COMMERCE_AGENT_SETTINGS to style the
+            // widget header. Forwarded to the widget as `headerConfig` (e.g. `logoUrl`,
+            // `headerText`, `headerBackgroundColor`, `headerTextColor`, `headerTextFontSize`,
+            // `headerTextFontWeight`, `headerTextFontFamily`, `headerTextTextAlign`).
+            // Optional: pass `cc_suggestionButtonConfig` (object) via COMMERCE_AGENT_SETTINGS to
+            // configure suggestion buttons. Forwarded as `suggestionButtonConfig`
+            // ({ icon: 'sparkle' | 'plus' | 'paper-plane', iconPosition: 'left' | 'right' }).
+            // Optional: pass `cc_messageAlignment` ('start' | 'end') via COMMERCE_AGENT_SETTINGS,
+            // forwarded to the widget as `messageAlignment`.
+            // Optional: pass `cc_autoScroll` ('true' | 'false') via COMMERCE_AGENT_SETTINGS,
+            // forwarded to the widget as the boolean `autoScroll`.
+            // Optional: pass `cc_openLinksInNewTab` ('true' | 'false') via COMMERCE_AGENT_SETTINGS,
+            // forwarded to the widget as the boolean `openLinksInNewTab`.
+            // Optional: pass `cc_showProductDescription` ('true' | 'false') via
+            // COMMERCE_AGENT_SETTINGS, forwarded as the boolean `showProductDescription`.
+            // Optional: pass `cc_showProductCaptions` ('true' | 'false') via COMMERCE_AGENT_SETTINGS,
+            // forwarded as the boolean `messagingConfig.showProductCaptions`.
+            // Optional: pass `cc_promptsConfig` (object) via COMMERCE_AGENT_SETTINGS to configure the
+            // prompts extension. Forwarded as `promptsConfig`; requires `isOpen`, `isInline`, and
+            // `elementId` to mount, plus optional fields like `staticQuestions` and `promptsDisplay`.
+            // None of the above set a storefront default — the widget applies its own defaults when
+            // a value is omitted.
+        },
         url: {
-            // Determine where the siteRef is located. Valid values include 'path|query_param|none'. Defaults to: 'none'
-            // site: 'none',
-            // Determine where the localeRef is located. Valid values include 'path|query_param|none'. Defaults to: 'none'
+            site: 'none',
             locale: 'none',
-            // This boolean value dictates whether default site or locale values are shown in the url. Defaults to: false
-            // showDefaults: true,
-            // This boolean value dictates whether the plus sign (+) is interpreted as space for query param string. Defaults to: false
+            showDefaults: false,
+            showBasePath: false,
             interpretPlusSignAsSpace: false
         },
         login: {
+            // The length of the token for OTP authentication. Used by passwordless login and reset password.
+            // If the env var `OTP_TOKEN_LENGTH` is set, it will override the config value. Valid values are 6 or 8. Defaults to: 8
+            tokenLength: validateOtpTokenLength(process.env.OTP_TOKEN_LENGTH),
             passwordless: {
-                // Enables or disables passwordless login for the site. Defaults to: false
                 enabled: false,
-                // The callback URI, which can be an absolute URL (including third-party URIs) or a relative path set up by the developer.
-                // Required in 'callback' mode; if missing, passwordless login defaults to 'sms' mode, which requires Marketing Cloud configuration.
-                // If the env var `PASSWORDLESS_LOGIN_CALLBACK_URI` is set, it will override the config value.
+                mode: 'callback',
+                landingPath: '/passwordless-login-landing',
                 callbackURI:
-                    process.env.PASSWORDLESS_LOGIN_CALLBACK_URI || '/passwordless-login-callback',
-                // The landing path for passwordless login
-                landingPath: '/passwordless-login-landing'
+                    process.env.PASSWORDLESS_LOGIN_CALLBACK_URI || '/passwordless-login-callback'
             },
             social: {
-                // Enables or disables social login for the site. Defaults to: false
                 enabled: true,
-                // The third-party identity providers supported by your app. The PWA Kit supports Google and Apple by default.
-                // Additional IDPs will also need to be added to the IDP_CONFIG in the SocialLogin component.
-                // idps: ['google', 'apple'],
                 idps: ['google'],
-                // The redirect URI used after a successful social login authentication.
-                // This should be a relative path set up by the developer.
-                // If the env var `SOCIAL_LOGIN_REDIRECT_URI` is set, it will override the config value.
                 redirectURI: process.env.SOCIAL_LOGIN_REDIRECT_URI || '/social-callback'
             },
             resetPassword: {
-                // The callback URI, which can be an absolute URL (including third-party URIs) or a relative path set up by the developer.
-                // If the env var `RESET_PASSWORD_CALLBACK_URI` is set, it will override the config value.
-                callbackURI: process.env.RESET_PASSWORD_CALLBACK_URI || '/reset-password-callback',
-                // The landing path for reset password
-                landingPath: '/reset-password-landing'
+                mode: 'callback',
+                landingPath: '/reset-password-landing',
+                callbackURI: process.env.RESET_PASSWORD_CALLBACK_URI || '/reset-password-callback'
             }
         },
-        // The default site for your app. This value will be used when a siteRef could not be determined from the url
         defaultSite: 'RefArchJ',
-        // Provide aliases for your sites. These will be used in place of your site id when generating paths throughout the application.
-        // siteAliases: {
-        //     RefArch: 'us'
-        // },
-        // The sites for your app, which is imported from sites.js
         sites,
-        // Commerce api config
         commerceAPI: {
-            proxyPath: '/mobify/proxy/api',
+            proxyPath: `/mobify/proxy/api`,
             parameters: {
                 clientId: 'b6d89cf5-ed45-4c2b-a39c-d7ce93d99cc6',
+                notifyClientId: process.env.PWA_KIT_NOTIFY_SLAS_CLIENT_ID || '',
                 organizationId: 'f_ecom_bkwp_prd',
                 shortCode: 'hzx11t3w',
                 siteId: 'RefArchJ'
             }
+            // Optional: Set the domain for auth cookies to share them across subdomains.
+            // If not set, cookies default to the current host.
+            // cookieDomain: '.example.com'
         },
-        // Einstein api config
         einsteinAPI: {
             host: 'https://api.cquotient.com',
             einsteinId: '',
+            // This differs from the siteId in commerceAPIConfig for testing purposes
             siteId: '',
-            // Flag Einstein activities as coming from a production environment.
-            // By setting this to true, the Einstein activities generated by the environment will appear
-            // in production environment reports
             isProduction: false
+        },
+        dataCloudAPI: {
+            appSourceId: '',
+            tenantId: ''
+        },
+        // One Click Checkout: When enabled, shoppers using passwordless OTP login can save shipping
+        // and payment information for faster checkout in the future. To use, enable the flag and
+        // configure private SLAS client. Security safeguards required:
+        // 1. Captcha - Protects the passwordless login from bots (e.g., Cloudflare Turnstile).
+        // 2. OTP for Email Changes - Verifies identity before an email update, prevents accidental
+        //    account lockouts from typos, and prevents unauthorized access to saved payment methods.
+        oneClickCheckout: {
+            enabled: false
+        },
+        partialHydrationEnabled: false,
+        pages: {
+            cart: {
+                groupBonusProductsWithQualifyingProduct: true
+            },
+            maintenancePage: {
+                // When true (default), the maintenance page is fetched from the CDN URL below
+                // and rendered as-is. Set to false to display the built-in maintenance message.
+                sharedMaintenancePage: false,
+                cdnUrl: '',
+                forwardedHost: ''
+            }
+        },
+        storeLocatorEnabled: true,
+        guestOrderLookup: {
+            enabled: false,
+            orderNumberRegex: '^[a-zA-Z0-9-]{6,32}$',
+            requestCodeThrottle: {
+                windowMs: 60000,
+                max: 5
+            }
+        },
+        multishipEnabled: false,
+        // Salesforce Payments configuration
+        // Set enabled to true to enable Salesforce Payments (requires the Salesforce Payments feature toggle to be enabled on the Commerce Cloud instance).
+        // Set enabled to false to disable Salesforce Payments on the storefront (the Commerce Cloud feature toggle is unaffected).
+        // Set the sdkUrl and metadataUrl values to point to your Commerce Cloud instance host by replacing the [bm_or_vanity_host] placeholder with your Business Manager or vanity URL host name.
+        //   sdkUrl:       'https://[bm_or_vanity_host]/on/demandware.static/Sites-Site/-/-/internal/jscript/sfp/v3/sfp.js'
+        //   metadataUrl:  'https://[bm_or_vanity_host]/on/demandware.static/Sites-Site/-/-/internal/metadata/v1.json'
+        sfPayments: {
+            enabled: false,
+            sdkUrl: '',
+            metadataUrl: ''
+        },
+        embeddedAgent: parseSettings(process.env.EMBEDDED_AGENT_COMMERCE_SETTINGS) || {
+            enabled: false,
+            scrt2Url: '',
+            orgId: '',
+            esDeveloperName: '',
+            placeholder: '',
+            persistSession: true,
+            enableLogging: false
+        },
+        googleCloudAPI: {
+            apiKey: process.env.GOOGLE_CLOUD_API_KEY
         }
     },
-    // This list contains server-side only libraries that you don't want to be compiled by webpack
     externals: [],
-    // Page not found url for your app
     pageNotFoundURL: '/page-not-found',
-    // Enables or disables building the files necessary for server-side rendering.
     ssrEnabled: true,
-    // This list determines which files are available exclusively to the server-side rendering system
-    // and are not available through the /mobify/bundle/ path.
     ssrOnly: ['ssr.js', 'ssr.js.map', 'node_modules/**/*.*'],
-    // This list determines which files are available to the server-side rendering system
-    // and available through the /mobify/bundle/ path.
-    ssrShared: ['static/ico/favicon.ico', '**/*.js', '**/*.js.map', '**/*.json'],
-    // Additional parameters that configure Express app behavior.
+    ssrShared: [
+        'static/ico/favicon.ico',
+        'static/robots.txt',
+        '**/*.js',
+        '**/*.js.map',
+        '**/*.json'
+    ],
     ssrParameters: {
         ssrFunctionNodeVersion: '22.x',
+        // Store the session cookies as HttpOnly for enhanced security.
+        // WIP: Do not enable. This feature is in-progress.
+        enableHttpOnlySessionCookies: false,
         proxyConfigs: [
             {
                 host: 'hzx11t3w.api.commercecloud.salesforce.com',
                 path: 'api'
             },
             {
-                // Proxies Active Data's __Analytics-Start controller to the B2C instance
                 host: 'prd.cc.fad.bz',
                 path: 'b2c'
             }
