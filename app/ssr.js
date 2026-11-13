@@ -342,16 +342,15 @@ export function extractLocaleFromUrl(urlString) {
 
 const CALLBACK_CLAIMS_MISMATCH = 'callback body fields do not match SLAS callback token claims'
 
-const hasMatchingCallbackClaims = (payload, body, requireLoginId = false) =>
+const hasMatchingCallbackClaims = (payload, body) =>
     ['email_id', 'token'].every(
         (field) =>
             typeof payload?.[field] === 'string' &&
             payload[field].length > 0 &&
             payload[field] === body?.[field]
-    ) &&
-    (!requireLoginId || (typeof payload?.login_id === 'string' && payload.login_id.length > 0))
+    )
 
-async function sendMagicLinkEmail(req, res, landingPath, notifyType, {redirectUrl, loginId} = {}) {
+async function sendMagicLinkEmail(req, res, landingPath, notifyType, redirectUrl) {
     const {email_id, token} = req.body
 
     // The shopper email is deliberately not put in the link (it would end up in server logs,
@@ -368,7 +367,7 @@ async function sendMagicLinkEmail(req, res, landingPath, notifyType, {redirectUr
     await sendViaB2cCartridge(
         notifyType,
         email_id,
-        {magicLinkPath, ...(loginId && {loginId})},
+        {magicLinkPath},
         {...appConfig.commerceAPI.parameters, ...(locale && {locale})}
     )
     res.json({success: true})
@@ -575,7 +574,7 @@ export async function passwordlessLoginCallbackHandler(req, res) {
     try {
         const validatedPayload = await validateSlasCallbackToken(slasCallbackToken)
         const isRegistration = req.query.register === 'true'
-        if (!hasMatchingCallbackClaims(validatedPayload, req.body, !isRegistration)) {
+        if (!hasMatchingCallbackClaims(validatedPayload, req.body)) {
             return res.status(401).json({error: CALLBACK_CLAIMS_MISMATCH})
         }
         await sendMagicLinkEmail(
@@ -583,7 +582,7 @@ export async function passwordlessLoginCallbackHandler(req, res) {
             res,
             config.app.login?.passwordless?.landingPath,
             isRegistration ? 'passwordless-registration' : 'passwordless-login',
-            {redirectUrl, ...(!isRegistration && {loginId: validatedPayload.login_id})}
+            redirectUrl
         )
     } catch (err) {
         logger.error('passwordless callback failed', {
@@ -743,15 +742,14 @@ const {handler} = runtime.createHandler(options, (app) => {
         }
         try {
             const validatedPayload = await validateSlasCallbackToken(slasCallbackToken)
-            if (!hasMatchingCallbackClaims(validatedPayload, req.body, true)) {
+            if (!hasMatchingCallbackClaims(validatedPayload, req.body)) {
                 return res.status(401).json({error: CALLBACK_CLAIMS_MISMATCH})
             }
             await sendMagicLinkEmail(
                 req,
                 res,
                 config.app.login?.resetPassword?.landingPath,
-                'password-reset',
-                {loginId: validatedPayload.login_id}
+                'password-reset'
             )
         } catch (err) {
             logger.error('reset-password callback failed', {

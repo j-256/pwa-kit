@@ -15,7 +15,7 @@ The `pwakit-notify` Custom API accepts authenticated server-side notification re
 
 Password-reset and passwordless-login requests for unknown customers return success without sending an email, to avoid account enumeration. New-shopper registration notifications do not require an existing profile.
 
-For existing-shopper notifications, `data.loginId` contains the verified SLAS callback's `login_id`; `recipient` contains its `email_id`. The cartridge checks the account by login and sends to the contact email, because these values can differ. The storefront requires signed, nonempty `email_id` and `token` claims that match the callback body, plus a signed `login_id` for existing-shopper flows. It never takes the account identity from an unsigned body field or includes it in the email link. Deploy the matching storefront and cartridge contract together.
+For existing-shopper notifications, the recipient email is also the shopper login, matching the upstream cartridge's assumption. The cartridge looks up the account using `recipient`; it does not require a separate `data.loginId`. The storefront requires signed, nonempty `email_id` and `token` claims that match the callback body. It never takes the account identity from an unsigned body field or includes it in the email link.
 
 Guest order lookup uses the separate `sfcc.app.order.sendOrderAccessCode` hook in `hooks.json`. SCAPI invokes it directly; this path does not use a notify-client token. Guest order lookup remains disabled in this application until separately configured.
 

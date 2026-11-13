@@ -18,7 +18,7 @@ Google social login remains enabled. Passwordless login, guest order lookup, one
 
 Password reset uses `mode: 'callback'`, `/reset-password-callback`, and `/reset-password-landing`. The old Marketing Cloud callback sender and its environment-variable readers are removed. Registration-verification callbacks stay unconfigured while one-click checkout is disabled.
 
-Callback email and token fields must match nonempty signed SLAS claims. Existing-shopper notifications also forward the signed `login_id` as `data.loginId`, separately from the recipient's `email_id`, so accounts whose login differs from their contact email can receive links. This application and its cartridge share that request contract and must be deployed together. See the [SLAS reset flow](https://developer.salesforce.com/docs/commerce/commerce-api/guide/slas-password-reset.html) for the distinction between login and contact email.
+Callback email and token fields must match nonempty signed SLAS claims. The recipient email is also the shopper login, matching the upstream cartridge's assumption. Existing-shopper notifications look up the account using that email and do not require a separate `login_id` claim or `data.loginId` field.
 
 ## Notify configuration
 

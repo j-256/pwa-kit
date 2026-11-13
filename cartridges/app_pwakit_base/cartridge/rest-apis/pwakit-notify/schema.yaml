@@ -45,12 +45,8 @@ paths:
                       type: string
                     data:
                       type: object
-                      required: [magicLinkPath, loginId]
+                      required: [magicLinkPath]
                       properties:
-                        loginId:
-                          type: string
-                          minLength: 1
-                          description: Verified SLAS login_id used to find the existing customer, independent of the recipient email address.
                         magicLinkPath:
                           type: string
                           pattern: '^/'
@@ -81,12 +77,8 @@ paths:
                       type: string
                     data:
                       type: object
-                      required: [magicLinkPath, loginId]
+                      required: [magicLinkPath]
                       properties:
-                        loginId:
-                          type: string
-                          minLength: 1
-                          description: Verified SLAS login_id used to find the existing customer, independent of the recipient email address.
                         magicLinkPath:
                           type: string
                           pattern: '^/'

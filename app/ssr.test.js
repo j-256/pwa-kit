@@ -794,9 +794,7 @@ describe('signed notification callback fields', () => {
         ['/reset-password-callback', {email_id: 'other@example.com'}, claims],
         ['/reset-password-callback', {token: 'unsigned-token'}, claims],
         ['/reset-password-callback', {}, {iss: claims.iss}],
-        ['/reset-password-callback', {}, {...claims, login_id: undefined}],
         ['/passwordless-login-callback', {token: 'unsigned-token'}, claims],
-        ['/passwordless-login-callback', {}, {...claims, login_id: undefined}],
         [
             '/registration-verification-callback',
             {email_id: undefined, token: undefined},
@@ -811,15 +809,15 @@ describe('signed notification callback fields', () => {
     })
 
     test.each(['/reset-password-callback', '/passwordless-login-callback'])(
-        'sends the signed login identity separately from the recipient at %s',
+        'sends to the signed email without requiring a separate login claim at %s',
         async (path) => {
-            jose.jwtVerify.mockResolvedValueOnce({payload: claims})
+            jose.jwtVerify.mockResolvedValueOnce({payload: {...claims, login_id: undefined}})
             const res = makeCallbackResponse()
             await getRouteHandler('post', path)(makeRequest({login_id: 'unsigned-login'}), res)
             expect(res.json).toHaveBeenCalledWith({success: true})
             const sent = JSON.parse(fetchSpy.mock.calls[0][1].body)
             expect(sent.recipient).toBe(claims.email_id)
-            expect(sent.data.loginId).toBe(claims.login_id)
+            expect(sent.data).not.toHaveProperty('loginId')
             expect(sent.data.magicLinkPath).toContain(claims.token)
             expect(sent.data.magicLinkPath).not.toContain(claims.login_id)
         }

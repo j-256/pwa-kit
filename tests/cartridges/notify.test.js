@@ -20,8 +20,8 @@ const source = fs.readFileSync(
 const invokeNotify = (body, {registered = true, enabled = true} = {}) => {
     const response = {}
     const send = jest.fn(() => ({}))
-    const getCustomerByLogin = jest.fn((loginId) =>
-        loginId === 'shopper-login' ? {registered} : null
+    const getCustomerByLogin = jest.fn((email) =>
+        email === 'shopper@example.com' ? {registered} : null
     )
     const modules = {
         'dw/system/RESTResponseMgr': {
@@ -52,25 +52,30 @@ const invokeNotify = (body, {registered = true, enabled = true} = {}) => {
 
 const makeNotification = (type, data = {}) => ({
     type,
-    recipient: 'contact@example.com',
-    data: {magicLinkPath: '/account?token=fixture-token', loginId: 'shopper-login', ...data}
+    recipient: 'shopper@example.com',
+    data: {magicLinkPath: '/account?token=fixture-token', ...data}
 })
 
 describe.each(['password-reset', 'passwordless-login'])('%s cartridge delivery', (type) => {
-    test('looks up the login identity and delivers to the distinct contact email', () => {
+    test('looks up the recipient email as the login without a separate login identity', () => {
         const {response, send, getCustomerByLogin} = invokeNotify(makeNotification(type))
         expect(response.status).toBe(200)
-        expect(getCustomerByLogin).toHaveBeenCalledWith('shopper-login')
+        expect(getCustomerByLogin).toHaveBeenCalledWith('shopper@example.com')
         expect(send).toHaveBeenCalledWith(
-            'contact@example.com',
+            'shopper@example.com',
             expect.any(String),
             expect.any(String),
-            expect.objectContaining({magicLink: 'https://store.example.com/account?token=fixture-token'})
+            expect.objectContaining({
+                magicLink: 'https://store.example.com/account?token=fixture-token'
+            })
         )
     })
 
     test('succeeds without sending for an unknown login', () => {
-        const {response, send} = invokeNotify(makeNotification(type, {loginId: 'unknown-login'}))
+        const {response, send} = invokeNotify({
+            ...makeNotification(type),
+            recipient: 'unknown@example.com'
+        })
         expect(response).toEqual({status: 200, data: {success: true}})
         expect(send).not.toHaveBeenCalled()
     })
@@ -81,17 +86,23 @@ describe.each(['password-reset', 'passwordless-login'])('%s cartridge delivery',
         expect(send).not.toHaveBeenCalled()
     })
 
-    test.each([undefined, '', 123])('rejects an invalid login identity: %s', (loginId) => {
-        const {response, send, getCustomerByLogin} = invokeNotify(makeNotification(type, {loginId}))
-        expect(response.status).toBe(400)
-        expect(send).not.toHaveBeenCalled()
-        expect(getCustomerByLogin).not.toHaveBeenCalled()
-    })
+    test.each(['', 'invalid-email', 'shopper@example.com\r\nBcc: other@example.com'])(
+        'rejects an invalid recipient: %s',
+        (recipient) => {
+            const {response, send, getCustomerByLogin} = invokeNotify({
+                ...makeNotification(type),
+                recipient
+            })
+            expect(response.status).toBe(400)
+            expect(send).not.toHaveBeenCalled()
+            expect(getCustomerByLogin).not.toHaveBeenCalled()
+        }
+    )
 })
 
 test('registration does not require an existing customer', () => {
     const {response, send, getCustomerByLogin} = invokeNotify(
-        makeNotification('passwordless-registration', {loginId: undefined})
+        makeNotification('passwordless-registration')
     )
     expect(response.status).toBe(200)
     expect(send).toHaveBeenCalled()
