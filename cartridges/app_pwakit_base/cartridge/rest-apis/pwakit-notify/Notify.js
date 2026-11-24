@@ -24,10 +24,6 @@ var CustomerMgr = require('dw/customer/CustomerMgr');
 var getStorefrontHost = require('*/cartridge/scripts/helpers/getStorefrontHost');
 
 var log = Logger.getLogger('pwakit-notify', 'pwakit-notify');
-var NOTIFICATION_TYPE = {
-    PASSWORD_RESET: 'password-reset',
-    PASSWORDLESS_LOGIN: 'passwordless-login'
-};
 
 function renderHostNotConfigured() {
     RESTResponseMgr.createError(
@@ -148,12 +144,11 @@ exports.notify = function () {
     var context;
     var magicLink; // set for magic-link types; returned in the success response
 
-    if (type === NOTIFICATION_TYPE.PASSWORDLESS_LOGIN) {
-        // Use the recipient email as the shopper login
-        // Skip unknown accounts silently to prevent account enumeration
+    if (type === 'passwordless-login') {
+        // Skip send silently for unrecognised addresses — prevents email enumeration.
         var plCustomer = CustomerMgr.getCustomerByLogin(recipient);
         if (!plCustomer || !plCustomer.registered) {
-            log.debug('passwordless-login: no registered customer found - skipping send');
+            log.debug('passwordless-login: no registered customer found for recipient — skipping send');
             RESTResponseMgr.createSuccess({success: true}).render();
             return;
         }
@@ -188,12 +183,13 @@ exports.notify = function () {
         magicLink = context.magicLink;
         subject = Resource.msg('passwordlessRegistration.subject', 'email', 'Complete Your Registration');
         templateName = 'email/passwordlessRegistration';
-    } else if (type === NOTIFICATION_TYPE.PASSWORD_RESET) {
-        // Use the recipient email as the shopper login
-        // Skip unknown accounts silently to prevent account enumeration
+    } else if (type === 'password-reset') {
+        // Password reset requires a pre-existing registered account. Succeed
+        // silently for unrecognised addresses — this prevents email enumeration
+        // while avoiding delivery to non-existent accounts.
         var prCustomer = CustomerMgr.getCustomerByLogin(recipient);
         if (!prCustomer || !prCustomer.registered) {
-            log.debug('password-reset: no registered customer found - skipping send');
+            log.debug('password-reset: no registered customer found for recipient — skipping send');
             RESTResponseMgr.createSuccess({success: true}).render();
             return;
         }
