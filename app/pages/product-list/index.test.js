@@ -12,7 +12,8 @@ import {rest} from 'msw'
 import {
     mockProductSearch,
     mockedEmptyCustomerProductList,
-    mockCategories
+    mockCategories,
+    productsResponse
 } from '@salesforce/retail-react-app/app/mocks/mock-data'
 import {screen, waitFor} from '@testing-library/react'
 import {Route, Switch} from 'react-router-dom'
@@ -98,6 +99,7 @@ const MockedEmptyPage = () => {
 
 beforeEach(() => {
     global.server.use(
+        rest.get('*/products', (req, res, ctx) => res(ctx.json(productsResponse))),
         rest.get('*/product-search', (req, res, ctx) => {
             return res(ctx.delay(0), ctx.status(200), ctx.json(mockProductListSearchResponse))
         }),
@@ -553,4 +555,60 @@ test('should filter by inventory when inventory filter is clicked', async () => 
 
     // Verify URL hasn't changed
     expect(window.location.pathname).toBe('/uk/en-GB/category/mens-clothing-jackets')
+})
+
+// These page tests do not mount the SDK request context
+jest.mock('@salesforce/pwa-kit-react-sdk/ssr/universal/hooks', () => ({
+    ...jest.requireActual('@salesforce/pwa-kit-react-sdk/ssr/universal/hooks'),
+    useCorrelationId: () => ({correlationId: 'search-page-test'})
+}))
+
+test('resolves current keyword metadata from the standard search page', async () => {
+    window.history.pushState({}, '', '/uk/en-GB/search?q=shirt')
+    mockProductListSearchResponse = {
+        ...mockProductSearch,
+        query: 'shirt',
+        searchPhraseSuggestions: {
+            c_isRedirect: true,
+            c_redirectUrl: '/s/site-1/en-GB/item.html'
+        }
+    }
+    useProductSearch.mockReturnValue({
+        ...MOCK_USE_QUERY_RESULT,
+        data: mockProductListSearchResponse
+    })
+    let mappingRequests = 0
+    global.server.use(
+        rest.get('*/url-mapping', (req, res, ctx) => {
+            mappingRequests++
+            return res(ctx.json({resourceType: 'product', resourceId: 'redirect-target'}))
+        })
+    )
+    renderWithProviders(<MockedComponent />, {wrapperProps: {isGuest: true, bypassAuth: true}})
+    expect(screen.getByTestId('sf-product-list-page')).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(window.location.pathname).toContain('/product/redirect-target'))
+    expect(mappingRequests).toBe(1)
+})
+
+test('shows the standard empty state after optional mapping fails with empty hits', async () => {
+    window.history.pushState({}, '', '/uk/en-GB/search?q=shirt')
+    useProductSearch.mockReturnValue({
+        ...MOCK_USE_QUERY_RESULT,
+        data: {
+            ...mockProductSearch,
+            query: 'shirt',
+            total: 0,
+            hits: [],
+            searchPhraseSuggestions: {
+                c_isRedirect: true,
+                c_redirectUrl: '/s/site-1/en-GB/missing.html'
+            }
+        }
+    })
+    global.server.use(rest.get('*/url-mapping', (req, res, ctx) => res(ctx.status(403))))
+    renderWithProviders(<MockedComponent />, {wrapperProps: {isGuest: true, bypassAuth: true}})
+    expect(screen.queryByTestId('sf-product-empty-list-page')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('sf-product-empty-list-page')).toBeInTheDocument()
+    expect(screen.getByTestId('sf-product-list-page')).toHaveAttribute('aria-busy', 'false')
+    expect(window.location.pathname).toBe('/uk/en-GB/search')
 })

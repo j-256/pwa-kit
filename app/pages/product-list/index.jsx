@@ -27,6 +27,7 @@ import {
     Select,
     Heading,
     Text,
+    Spinner,
     FormControl,
     Stack,
     useDisclosure,
@@ -98,6 +99,7 @@ import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
 import useNavigation from '@salesforce/retail-react-app/app/hooks/use-navigation'
 import LoadingSpinner from '@salesforce/retail-react-app/app/components/loading-spinner'
 import {useWishList} from '@salesforce/retail-react-app/app/hooks/use-wish-list'
+import useSearchRedirect from '../../hooks/use-search-redirect'
 import {isHydrated} from '@salesforce/retail-react-app/app/utils/utils'
 
 // NOTE: You can ignore certain refinements on a template level by updating the below
@@ -161,6 +163,7 @@ const ProductList = (props) => {
         isLoading,
         isFetched,
         isRefetching,
+        isPreviousData,
         data: productSearchResult
     } = useProductSearch(
         {
@@ -184,6 +187,14 @@ const ProductList = (props) => {
             keepPreviousData: true
         }
     )
+
+    const {isResolving: isResolvingRedirect} = useSearchRedirect({
+        query: searchQuery,
+        searchResult: productSearchResult,
+        isPreviousData,
+        isLoading,
+        isSearch: isSearch && !params.categoryId
+    })
 
     const {error, data: category} = useCategory(
         {
@@ -231,7 +242,11 @@ const ProductList = (props) => {
 
     /**************** Render Variables ****************/
     const basePath = `${location.pathname}${location.search}`
-    const showNoResults = !isLoading && productSearchResult && !productSearchResult?.hits
+    const showNoResults =
+        !isLoading &&
+        !isResolvingRedirect &&
+        productSearchResult &&
+        !productSearchResult?.hits?.length
     const {total, sortingOptions} = productSearchResult || {}
     const selectedSortingOptionLabel =
         sortingOptions?.find(
@@ -414,7 +429,7 @@ const ProductList = (props) => {
 
     /**************** Einstein ****************/
     useEffect(() => {
-        if (productSearchResult) {
+        if (productSearchResult && !isResolvingRedirect && !isPreviousData) {
             if (isSearch) {
                 try {
                     einstein.sendViewSearch(searchQuery, productSearchResult)
@@ -439,16 +454,18 @@ const ProductList = (props) => {
                 activeData.sendViewCategory(searchParams, category, productSearchResult)
             }
         }
-    }, [productSearchResult])
+    }, [productSearchResult, isResolvingRedirect, isPreviousData])
 
     return (
         <Box
+            aria-busy={isResolvingRedirect}
             className="sf-product-list-page"
             data-testid="sf-product-list-page"
             layerStyle="page"
             paddingTop={{base: 6, lg: 8}}
             {...rest}
         >
+            {isResolvingRedirect && <Spinner />}
             <Helmet>
                 <title>{category?.pageTitle ?? searchQuery}</title>
                 <meta name="description" content={category?.pageDescription ?? searchQuery} />

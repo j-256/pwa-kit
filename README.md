@@ -71,19 +71,19 @@ To recover, clear site data for `http://localhost:3000` (DevTools > Application 
 
 ## B2C cartridge upload
 
-`npm run deploy:cartridge` uploads only `app_pwakit_base` using the installed [B2C CLI](https://salesforcecommercecloud.github.io/b2c-developer-tooling/cli/code.html). It uses `cartridges/app_pwakit_base` when present; otherwise, it resolves the cartridge inside the installed `ccExtensibility.extends` template. Run `npm ci` first for an extensibility project. A storefront build is not required.
+`npm run deploy:cartridge` uploads `app_pwakit_base` by default, or `int_pwakit_hooks` when selected with `--cartridge int_pwakit_hooks` using the installed [B2C CLI](https://salesforcecommercecloud.github.io/b2c-developer-tooling/cli/code.html). It uses `cartridges/app_pwakit_base` when present; otherwise, it resolves the cartridge inside the installed `ccExtensibility.extends` template. Run `npm ci` first for an extensibility project. A storefront build is not required.
 
-Install the CLI with `npm install --global @salesforce/b2c-cli`. Configure named connections such as `zzcu_256` and `bkwp_stg` using the CLI's project or shared `dw.json` configuration, with the appropriate hostname for each instance. Project connection files and P12/PFX files are ignored by Git. Keep certificate files and credentials in protected storage.
+Install the CLI with `npm install --global @salesforce/b2c-cli`. Configure named connections such as `sandbox` and `staging` using the CLI's project or shared `dw.json` configuration, with the appropriate hostname for each instance. Project connection files and P12/PFX files are ignored by Git. Keep certificate files and credentials in protected storage.
 
-For `--instance <name>` or an exported `SFCC_INSTANCE`, the wrapper maps a complete exported `WEBDAV_USER_<name>` / `WEBDAV_PASS_<name>` pair to the CLI's `SFCC_USERNAME` / `SFCC_PASSWORD`. This supports `WEBDAV_USER_zzcu_256` / `WEBDAV_PASS_zzcu_256` and `WEBDAV_USER_bkwp_stg` / `WEBDAV_PASS_bkwp_stg` without copying credential values into files. The selected pair overrides generic WebDAV credentials; a partially configured or empty pair fails before upload. If neither variable is present, the CLI uses its native authentication configuration. The connection file still supplies the hostname and optional certificate settings. Dry-run output identifies the selected credential-variable names without printing their values.
+For `--instance <name>` or an exported `SFCC_INSTANCE`, the wrapper maps a complete exported `WEBDAV_USER_<name>` / `WEBDAV_PASS_<name>` pair to the CLI's `SFCC_USERNAME` / `SFCC_PASSWORD`. This supports `WEBDAV_USER_sandbox` / `WEBDAV_PASS_sandbox` and `WEBDAV_USER_staging` / `WEBDAV_PASS_staging` without copying credential values into files. The selected pair overrides generic WebDAV credentials; a partially configured or empty pair fails before upload. If neither variable is present, the CLI uses its native authentication configuration. The connection file still supplies the hostname and optional certificate settings. Dry-run output identifies the selected credential-variable names without printing their values.
 
 Inspect the selected connection's hostname and certificate settings, preview the upload, and then upload to an explicit code version:
 
 ```sh
-b2c setup inspect --instance zzcu_256
-npm run deploy:cartridge -- --instance zzcu_256 --code-version version1 --dry-run
-npm run deploy:cartridge -- --instance zzcu_256 --code-version version1
-npm run deploy:cartridge -- --instance bkwp_stg --code-version version1
+b2c setup inspect --instance sandbox
+npm run deploy:cartridge -- --instance sandbox --code-version version1 --dry-run
+npm run deploy:cartridge -- --instance sandbox --code-version version1
+npm run deploy:cartridge -- --instance staging --code-version version1
 ```
 
 Replace `version1` with the reviewed target code version. `--code-version` or an exported `SFCC_CODE_VERSION` is required; the wrapper does not discover the active version. A dry run prints the source and command without invoking the CLI or checking the remote connection. `--config` selects a different connection file, and `--server` overrides the instance hostname. The mapped WebDAV pair takes precedence over `SFCC_USERNAME` and `SFCC_PASSWORD`. Other shell `SFCC_*` variables and the CLI's project `.env` can override connection-file values; inspect the effective configuration when switching instances. The wrapper does not expand `${VAR}` references in B2C connection files or load the storefront's `.env.<target>` overlays. The wrapper resolves paths and runs the CLI from the project root.
@@ -123,3 +123,9 @@ The full documentation for PWA Kit and Managed Runtime is hosted on the [Salesfo
 -   [Routing](https://developer.salesforce.com/docs/commerce/pwa-kit-managed-runtime/guide/routing.html)
 -   [Phased Headless Rollouts](https://developer.salesforce.com/docs/commerce/pwa-kit-managed-runtime/guide/phased-headless-rollouts.html)
 -   [Launch Your Storefront](https://developer.salesforce.com/docs/commerce/pwa-kit-managed-runtime/guide/launching-your-storefront.html)
+
+## Search keyword redirects
+
+The standard `/search` page and `/product-search` demo support Business Manager search-driven redirects through the project-owned `int_pwakit_hooks` cartridge. The hook preserves normal SCAPI search results while adding redirect metadata; the storefront independently resolves supported destinations using Shopper SEO. Failed mapping, unsafe destinations, and timeouts retain the search page.
+
+See the [hook and storefront guide](cartridges/int_pwakit_hooks/README.md) for the response contract, trusted-origin configuration, shopper scope, cartridge registration, merchant rules, diagnostics, and staging-to-production rollout. Upload the hooks cartridge explicitly with `npm run deploy:cartridge -- --cartridge int_pwakit_hooks --instance sandbox --code-version reviewed-version`; use `--dry-run` to inspect the selection first. Upload alone does not register hooks, activate code, configure rules, or deploy the storefront.

@@ -1,6 +1,6 @@
 import React from 'react'
 import {rest} from 'msw'
-import {screen} from '@testing-library/react'
+import {screen, waitFor} from '@testing-library/react'
 import {useProductSearch} from '@salesforce/commerce-sdk-react'
 import {mockedEmptyCustomerProductList} from '@salesforce/retail-react-app/app/mocks/mock-data'
 import {renderWithProviders} from '../../utils/test-utils'
@@ -82,4 +82,50 @@ test('shows one loading skeleton per requested result after hydration', () => {
     })
 
     expect(container.querySelectorAll('.chakra-skeleton')).toHaveLength(3)
+})
+
+// These page tests do not mount the SDK request context
+jest.mock('@salesforce/pwa-kit-react-sdk/ssr/universal/hooks', () => ({
+    ...jest.requireActual('@salesforce/pwa-kit-react-sdk/ssr/universal/hooks'),
+    useCorrelationId: () => ({correlationId: 'search-page-test'})
+}))
+
+const keywordResult = {
+    query: 'shirt',
+    hits: [],
+    total: 0,
+    searchPhraseSuggestions: {c_isRedirect: true, c_redirectUrl: '/s/site-1/en-GB/item.html'}
+}
+
+test('resolves keyword metadata on the demo and replaces the search entry', async () => {
+    window.__HYDRATING__ = false
+    let mappingRequests = 0
+    global.server.use(
+        rest.get('*/url-mapping', (req, res, ctx) => {
+            mappingRequests++
+            return res(ctx.json({resourceType: 'product', resourceId: 'redirect-target'}))
+        })
+    )
+    useProductSearch.mockReturnValue({data: keywordResult, isLoading: false})
+    const {container} = renderWithProviders(<ProductSearchPage />, {
+        wrapperProps: {isGuest: true, bypassAuth: true}
+    })
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByText('No products found.')).not.toBeInTheDocument()
+    await waitFor(() => expect(window.location.pathname).toContain('/product/redirect-target'))
+    expect(mappingRequests).toBe(1)
+    expect(window.history.state.state.directedFrom).toBe('/product-search?q=shirt&limit=3')
+})
+
+test('restores the demo empty state after mapping fails', async () => {
+    window.__HYDRATING__ = false
+    global.server.use(rest.get('*/url-mapping', (req, res, ctx) => res(ctx.status(403))))
+    useProductSearch.mockReturnValue({data: keywordResult, isLoading: false})
+    const {container} = renderWithProviders(<ProductSearchPage />, {
+        wrapperProps: {isGuest: true, bypassAuth: true}
+    })
+    expect(screen.queryByText('No products found.')).not.toBeInTheDocument()
+    expect(await screen.findByText('No products found.')).toBeInTheDocument()
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeInTheDocument()
+    expect(window.location.pathname).toBe('/product-search')
 })

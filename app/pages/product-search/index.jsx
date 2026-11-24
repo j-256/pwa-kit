@@ -11,6 +11,7 @@ import {
 import {useProductSearch} from '@salesforce/commerce-sdk-react'
 import {useLocation} from 'react-router-dom'
 import {isHydrated} from '../../utils/utils'
+import useSearchRedirect from '../../hooks/use-search-redirect'
 
 // How many products to show when no limit is specified in the query string
 const DEFAULT_LIMIT = 12
@@ -25,6 +26,7 @@ const ProductSearchPage = () => {
         data: searchResult,
         isLoading: loading,
         isError,
+        isPreviousData,
         error
     } = useProductSearch({
         parameters: {
@@ -35,6 +37,12 @@ const ProductSearchPage = () => {
             expand: ['prices', 'images', 'variations', 'custom_properties']
         }
     })
+    const {isResolving: isResolvingRedirect} = useSearchRedirect({
+        query: params.get('q'),
+        searchResult,
+        isLoading: loading,
+        isPreviousData
+    })
     const products = searchResult?.hits || []
     const resultCount = searchResult?.hits?.length || 0
     const searchTotal = searchResult?.total || 0
@@ -42,6 +50,7 @@ const ProductSearchPage = () => {
 
     return (
         <Box
+            aria-busy={isResolvingRedirect}
             maxW="900px"
             mx="auto"
             mt={10}
@@ -60,15 +69,18 @@ const ProductSearchPage = () => {
             {hydrated && isError && (
                 <Text color="red.500">Error: {error?.message || 'Failed to fetch products.'}</Text>
             )}
+            {isResolvingRedirect && <Spinner label="Loading" />}
             <SimpleGrid columns={{base: 1, sm: 2, md: 3}} spacing={6}>
                 {hydrated &&
                     loading &&
                     Array.from({length: Math.min(limit, DEFAULT_LIMIT)}, (_, index) => (
                         <Skeleton key={index} height="200px" />
                     ))}
-                {hydrated && !loading && products.length === 0 && !isError && (
-                    <Text>No products found.</Text>
-                )}
+                {hydrated &&
+                    !loading &&
+                    !isResolvingRedirect &&
+                    products.length === 0 &&
+                    !isError && <Text>No products found.</Text>}
                 {products.map((product) => (
                     <Box
                         key={product.productId}
