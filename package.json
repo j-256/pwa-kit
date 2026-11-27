@@ -50,7 +50,7 @@
     "@chakra-ui/system": "^2.6.2",
     "@emotion/react": "^11.10.6",
     "@emotion/styled": "^11.10.6",
-    "@formatjs/cli": "6.19.0",
+    "@formatjs/cli": "6.20.0",
     "@loadable/component": "^5.15.3",
     "@peculiar/webcrypto": "^1.7.2",
     "@salesforce/cc-datacloud-typescript": "1.2.0",
@@ -78,7 +78,7 @@
     "full-icu": "^1.5.0",
     "helmet": "^8.3.0",
     "jest-fetch-mock": "^4.2.0",
-    "jose": "^6.2.15",
+    "jose": "^6.2.18",
     "js-cookie": "^3.0.8",
     "jsonwebtoken": "^9.0.0",
     "jwt-decode": "^4.0.0",
@@ -93,7 +93,7 @@
     "react-dom": "^18.2.0",
     "react-helmet": "^6.1.0",
     "react-hook-form": "^7.91.0",
-    "react-intl": "^12.1.6",
+    "react-intl": "^12.2.0",
     "react-router-dom": "^5.3.4"
   },
   "devDependencies": {
