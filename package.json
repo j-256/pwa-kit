@@ -52,7 +52,7 @@
     "@emotion/styled": "^11.10.6",
     "@formatjs/cli": "6.19.0",
     "@loadable/component": "^5.15.3",
-    "@peculiar/webcrypto": "^1.7.2",
+    "@peculiar/webcrypto": "^2.0.0",
     "@salesforce/cc-datacloud-typescript": "1.2.0",
     "@salesforce/commerce-sdk-react": "6.0.0",
     "@salesforce/pwa-kit-dev": "3.22.0",
