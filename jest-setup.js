@@ -13,7 +13,7 @@ require('raf/polyfill') // fix requestAnimationFrame issue with polyfill
 require('@testing-library/jest-dom')
 const mockConfig = require('@salesforce/retail-react-app/config/mocks/default')
 const {configure: configureTestingLibrary} = require('@testing-library/react')
-const {Crypto} = require('@peculiar/webcrypto')
+const {webcrypto} = require('node:crypto')
 const {setupServer} = require('msw/node')
 const {rest} = require('msw')
 const {
@@ -167,7 +167,7 @@ class StorageMock {
 }
 
 Object.defineProperty(window, 'crypto', {
-    value: new Crypto()
+    value: webcrypto
 })
 
 Object.defineProperty(window, 'localStorage', {
