@@ -103,7 +103,7 @@
   "overrides": {
     "@salesforce/mrt-utilities": {
       ".": "0.2.2",
-      "http-proxy-middleware": "3.0.10",
+      "http-proxy-middleware": "3.0.11",
       "qs": "6.17.1"
     },
     "@salesforce/pwa-kit-dev": {
@@ -149,7 +149,10 @@
     "qs": "6.17.1",
     "serialize-javascript@<=7.1.2": "7.1.4",
     "uuid@<11.1.1": "11.1.1",
-    "zod": "^4.6.6"
+    "zod": "^4.6.6",
+    "cross-spawn@6": "6.0.10",
+    "cross-spawn@7": "7.1.2",
+    "terser@5": "5.51.4"
   },
   "engines": {
     "node": "^22.9.0 || ^24.0.0",
