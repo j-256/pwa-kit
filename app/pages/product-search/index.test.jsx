@@ -69,8 +69,8 @@ test('hides empty results during hydration', () => {
     expect(screen.queryByText('No products found.')).not.toBeInTheDocument()
 })
 
-test('shows one loading skeleton per requested result after hydration', () => {
-    window.__HYDRATING__ = false
+test.each([true, false])('hides the demo while loading with hydration set to %s', (hydrating) => {
+    window.__HYDRATING__ = hydrating
     useProductSearch.mockReturnValue({
         data: undefined,
         isError: false,
@@ -81,7 +81,9 @@ test('shows one loading skeleton per requested result after hydration', () => {
         wrapperProps: {isGuest: true}
     })
 
-    expect(container.querySelectorAll('.chakra-skeleton')).toHaveLength(3)
+    expect(container.querySelector('.chakra-skeleton[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', {name: 'Product Search'})).not.toBeInTheDocument()
+    expect(screen.queryByText(/results for/i)).not.toBeInTheDocument()
 })
 
 // These page tests do not mount the SDK request context
@@ -106,11 +108,21 @@ test('resolves keyword metadata on the demo and replaces the search entry', asyn
             return res(ctx.json({resourceType: 'product', resourceId: 'redirect-target'}))
         })
     )
-    useProductSearch.mockReturnValue({data: keywordResult, isLoading: false})
+    useProductSearch.mockReturnValue({
+        data: {
+            ...keywordResult,
+            hits: [{productId: 'item', productName: 'Hidden shirt'}],
+            total: 1
+        },
+        isLoading: false
+    })
     const {container} = renderWithProviders(<ProductSearchPage />, {
         wrapperProps: {isGuest: true, bypassAuth: true}
     })
-    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    expect(container.querySelector('.chakra-skeleton[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', {name: 'Product Search'})).not.toBeInTheDocument()
+    expect(screen.queryByText(/results for/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Hidden shirt')).not.toBeInTheDocument()
     expect(screen.queryByText('No products found.')).not.toBeInTheDocument()
     await waitFor(() => expect(window.location.pathname).toContain('/product/redirect-target'))
     expect(mappingRequests).toBe(1)

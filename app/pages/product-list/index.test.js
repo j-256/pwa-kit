@@ -563,6 +563,67 @@ jest.mock('@salesforce/pwa-kit-react-sdk/ssr/universal/hooks', () => ({
     useCorrelationId: () => ({correlationId: 'search-page-test'})
 }))
 
+test.each([
+    ['waiting for the first response', {isLoading: true}],
+    ['switching keywords', {isPreviousData: true, data: {...mockProductSearch, query: 'pants'}}]
+])('hides search content while %s', (_, state) => {
+    window.history.pushState({}, '', '/uk/en-GB/search?q=shirt')
+    useProductSearch.mockReturnValue({...MOCK_USE_QUERY_RESULT, ...state})
+    renderWithProviders(<MockedComponent />, {wrapperProps: {isGuest: true, bypassAuth: true}})
+    expect(screen.getByTestId('sf-product-list-page')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByTestId('sf-product-list-sort')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Classic Glen Plaid Pant/i)).not.toBeInTheDocument()
+})
+
+test('keeps results visible when refining the same keyword', () => {
+    window.history.pushState({}, '', '/uk/en-GB/search?q=shirt&sort=best-matches')
+    useProductSearch.mockReturnValue({
+        ...MOCK_USE_QUERY_RESULT,
+        data: {...mockProductSearch, query: 'shirt'},
+        isPreviousData: true,
+        isRefetching: true,
+        isFetched: true
+    })
+    renderWithProviders(<MockedComponent />, {wrapperProps: {isGuest: true, bypassAuth: true}})
+    expect(screen.getByText(/Classic Glen Plaid Pant/i)).toBeInTheDocument()
+})
+
+test('keeps matching products hidden until a delayed mapping fails', async () => {
+    window.history.pushState({}, '', '/uk/en-GB/search?q=shirt')
+    useProductSearch.mockReturnValue({
+        ...MOCK_USE_QUERY_RESULT,
+        data: {
+            ...mockProductSearch,
+            query: 'shirt',
+            searchPhraseSuggestions: {
+                c_isRedirect: true,
+                c_redirectUrl: '/s/site-1/en-GB/item.html'
+            }
+        }
+    })
+    let releaseMapping
+    global.server.use(
+        rest.get('*/url-mapping', async (req, res, ctx) => {
+            await new Promise((resolve) => {
+                releaseMapping = resolve
+            })
+            return res(ctx.status(403))
+        })
+    )
+    renderWithProviders(<MockedComponent />, {wrapperProps: {isGuest: true, bypassAuth: true}})
+    await waitFor(() => expect(releaseMapping).toBeDefined())
+    try {
+        expect(screen.queryByText(/Classic Glen Plaid Pant/i)).not.toBeInTheDocument()
+        expect(screen.queryByTestId('sf-product-list-sort')).not.toBeInTheDocument()
+        expect(screen.queryByText(/Beige/i)).not.toBeInTheDocument()
+        expect(screen.queryAllByText('Search Results for')).toHaveLength(0)
+    } finally {
+        releaseMapping()
+    }
+    expect(await screen.findByText(/Classic Glen Plaid Pant/i)).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/uk/en-GB/search')
+})
+
 test('resolves current keyword metadata from the standard search page', async () => {
     window.history.pushState({}, '', '/uk/en-GB/search?q=shirt')
     mockProductListSearchResponse = {
