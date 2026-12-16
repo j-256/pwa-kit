@@ -25,6 +25,8 @@ The copied storefront source tracks [Retail React App 11.0.0 and PWA Kit 3.22.0]
 
 Password reset uses the bundled [`app_pwakit_base` cartridge](cartridges/app_pwakit_base/README.md) for transactional email. Each backend needs the cartridge, its metadata, a dedicated notify SLAS client, and server-side notify credentials before reset emails can be delivered. Updating the storefront source alone does not install these prerequisites.
 
+The custom routes include `/page-viewer/:pageId`, `/test` and `/product-search`. The sitemap alias `/sitemap.xml` redirects to `/sitemap_index.xml`.
+
 ## Get Started
 
 Install the supported Node release, install the locked dependency tree, and start the development server:

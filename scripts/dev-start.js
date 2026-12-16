@@ -10,9 +10,7 @@
 /*
  * Local dev entry for `npm start`. Loads .env / .env.<DEPLOY_TARGET> so the SSR
  * child that pwa-kit-dev spawns (babel-node app/ssr.js) inherits the resolved
- * values before getConfig() runs, then delegates to `pwa-kit-dev start`. Unlike
- * the extensibility repo's dev-server.js this does not hand-roll the server --
- * the local app source needs no node_modules transpile. See .env.example
+ * values before getConfig() runs, then delegates to `pwa-kit-dev start`
  */
 const path = require('path')
 const {spawnSync} = require('child_process')

@@ -758,6 +758,12 @@ const getRouteHandler = (method, path) => {
     return app[method].mock.calls.find(([route]) => route === path)[1]
 }
 
+test('redirects the sitemap alias to the index', () => {
+    const redirect = jest.fn()
+    getRouteHandler('get', '/sitemap.xml')({}, {redirect})
+    expect(redirect).toHaveBeenCalledWith(301, '/sitemap_index.xml')
+})
+
 const makeCallbackResponse = () => ({
     status: jest.fn().mockReturnThis(),
     json: jest.fn(),

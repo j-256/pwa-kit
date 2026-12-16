@@ -4,7 +4,10 @@
  * SPDX-License-Identifier: BSD-3-Clause
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  */
-import routes, {getDynamicRoutes} from '@salesforce/retail-react-app/app/routes'
+import routes, {
+    getDynamicRoutes,
+    routes as staticRoutes
+} from '@salesforce/retail-react-app/app/routes'
 import {getConfig} from '@salesforce/pwa-kit-runtime/utils/ssr-config'
 
 // Mock getConfig to return test values
@@ -21,6 +24,14 @@ describe('Routes', () => {
 
     test('exports a valid react-router configuration', () => {
         expect(Array.isArray(routes) || typeof routes === 'function').toBe(true)
+    })
+
+    test('registers custom pages before the template routes', () => {
+        expect(staticRoutes.slice(0, 3).map(({path}) => path)).toEqual([
+            '/page-viewer/:pageId',
+            '/test',
+            '/product-search'
+        ])
     })
 
     test('adds catch-all route at the end', () => {

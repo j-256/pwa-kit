@@ -73,6 +73,21 @@ const PageViewer = loadable(() => import('./pages/page-viewer'), {fallback})
 
 export const routes = [
     {
+        path: '/page-viewer/:pageId',
+        component: PageViewer,
+        exact: true
+    },
+    {
+        path: '/test',
+        component: Test,
+        exact: true
+    },
+    {
+        path: '/product-search',
+        component: ProductSearch,
+        exact: true
+    },
+    {
         path: '/',
         component: Home,
         exact: true
@@ -143,21 +158,6 @@ export const routes = [
     {
         path: '/store-locator',
         component: StoreLocator
-    },
-    {
-        path: '/test',
-        component: Test,
-        exact: true
-    },
-    {
-        path: '/product-search',
-        component: ProductSearch,
-        exact: true
-    },
-    {
-        path: '/page-viewer/:pageId',
-        component: PageViewer,
-        exact: true
     },
     {
         path: '/preview/component',

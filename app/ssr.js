@@ -855,11 +855,14 @@ const {handler} = runtime.createHandler(options, (app) => {
     // validates it's a trusted Salesforce host (SSRF prevention), then
     // forwards the tokens to Core's `/agent/identity/bridge` endpoint with
     // the access token in an `Authorization: SLAS` header and the refresh
-    // token in the body.
+    // token in the body
     if (config.app?.commerceAgent?.enabled === 'true') {
         registerTokenBridgeRoute(app)
     }
 
+    app.get('/sitemap.xml', (req, res) => {
+        res.redirect(301, '/sitemap_index.xml')
+    })
     // Match the sitemap origin to the storefront's forwarded hostname
     app.get('/robots.txt', (req, res) => {
         const origin = res.locals.xForwardedOrigin || getAppOrigin()
