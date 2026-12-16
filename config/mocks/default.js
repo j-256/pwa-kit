@@ -160,7 +160,7 @@ module.exports = {
             },
             {
                 host: 'localhost:9999',
-                path: 'b2c'
+                path: 'ocapi'
             }
         ]
     }

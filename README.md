@@ -25,7 +25,7 @@ The copied storefront source tracks [Retail React App 11.0.0 and PWA Kit 3.22.0]
 
 Password reset uses the bundled [`app_pwakit_base` cartridge](cartridges/app_pwakit_base/README.md) for transactional email. Each backend needs the cartridge, its metadata, a dedicated notify SLAS client, and server-side notify credentials before reset emails can be delivered. Updating the storefront source alone does not install these prerequisites.
 
-The custom routes include `/page-viewer/:pageId`, `/test` and `/product-search`. The sitemap alias `/sitemap.xml` redirects to `/sitemap_index.xml`.
+The custom routes include `/page-viewer/:pageId`, `/test`, and `/product-search`. The sitemap alias `/sitemap.xml` redirects to `/sitemap_index.xml`.
 
 ## Get Started
 
@@ -108,7 +108,7 @@ Run `npm run deploy:cartridge -- --help` for options and exit statuses. Verify t
 
 Set `PWA_KIT_PREFLIGHT` to one absolute executable path to enable a read-only local deployment check. The working directory is the project root. Both `npm run push` and `npm run push-map` pass `storefront --project-root <path>` before building. Cartridge uploads and dry runs pass `cartridges --project-root <path> --cartridge <name> --source <path>` for each selected cartridge before any upload.
 
-An unset variable skips the check. An empty or relative path fails with status 2 and an unavailable executable fails with status 3. A nonzero exit blocks publication and preserves the status. Termination by signal returns 1. Diagnostics and checker output go to stderr to preserve dry-run JSON. Help, standalone builds and direct CLI calls skip the check.
+An unset variable skips the check. An empty or relative path fails with status 2 and an unavailable executable fails with status 3. A nonzero exit blocks publication and preserves the status. Termination by signal returns 1. Diagnostics and checker output go to stderr to preserve dry-run JSON. Help, standalone builds, and direct CLI calls skip the check.
 
 ## Checking deployment status
 

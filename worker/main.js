@@ -32,6 +32,5 @@ workbox.routing.registerRoute(
 workbox.routing.registerRoute(/^http:\/\/localhost:3000/, new workbox.strategies.NetworkFirst())
 workbox.routing.registerRoute(
     /^https:\/\/.+\.mobify-storefront.com/,
-    /^https:\/\/.+\.exp-delivery.com/,
     new workbox.strategies.NetworkFirst()
 )

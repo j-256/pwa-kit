@@ -99,7 +99,7 @@ export default function useActiveData() {
                     if (!ac?._analytics) {
                         ac?.setDWAnalytics?.(
                             globalThis.dw?.__dwAnalytics?.getTracker?.(
-                                `${getEnvBasePath()}${proxyBasePath}/b2c/on/demandware.store/Sites-${siteId}-Site/${localeId}/__Analytics-Start`
+                                `${getEnvBasePath()}${proxyBasePath}/ocapi/on/demandware.store/Sites-${siteId}-Site/${localeId}/__Analytics-Start`
                             )
                         )
                     }

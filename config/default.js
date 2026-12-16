@@ -278,7 +278,7 @@ module.exports = {
             },
             {
                 host: 'prd.cc.fad.bz',
-                path: 'b2c'
+                path: 'ocapi'
             }
         ]
     },
