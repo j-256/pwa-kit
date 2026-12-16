@@ -359,16 +359,15 @@ const Search = (props) => {
     }, [setPrechatFieldsForNewSession, clearInput])
 
     const shouldOpenPopover = () => {
-        // As per design we only want to show the popover if the input is focused and we have recent searches saved
-        // or we have search suggestions available and have inputed some text (empty text in this scenario should show recent searches)
-        if (
-            (document.activeElement.id === 'search-input' && recentSearches?.length > 0) ||
-            (searchSuggestionsAvailable && searchInputRef.current?.value?.length > 0)
-        ) {
-            setIsOpen(true)
-        } else {
-            setIsOpen(false)
-        }
+        const input = searchInputRef.current
+        // Suggestions can arrive after submission has blurred this input
+        setIsOpen(
+            Boolean(
+                input &&
+                    document.activeElement === input &&
+                    (recentSearches?.length || (searchSuggestionsAvailable && input.value.length))
+            )
+        )
     }
 
     const onSearchInputChange = (e) => {
@@ -437,7 +436,7 @@ const Search = (props) => {
             </Popover>
             <HideOnDesktop>
                 <Flex
-                    display={isOpen || searchInputRef?.value?.length > 0 ? 'block' : 'none'}
+                    display={isOpen ? 'block' : 'none'}
                     position="absolute"
                     background="white"
                     left={0}
@@ -445,7 +444,7 @@ const Search = (props) => {
                     height="100vh"
                     overflowX="hidden"
                 >
-                    {searchSuggestion.isLoading ? (
+                    {searchSuggestion.isInitialLoading ? (
                         <Spinner
                             position="absolute"
                             top="50%"
