@@ -2063,22 +2063,19 @@ describe('Unavailable products tests', function () {
             expect(screen.getByText(/Straight Leg Trousers/i)).toBeInTheDocument()
         })
 
-        await waitFor(async () => {
-            expect(getByText(/Items Unavailable/i)).toBeVisible()
-            expect(
-                getByText(
-                    /Some items are no longer available online and will be removed from your cart./i
-                )
-            ).toBeVisible()
-        })
-        await waitFor(async () => {
-            expect(getByText(/Items Unavailable/i)).toBeVisible()
-            expect(
-                getByText(
-                    /Some items are no longer available online and will be removed from your cart./i
-                )
-            ).toBeVisible()
-        })
+        // Wait for the dialog entrance animation before clicking its action
+        const dialogTimeout = 5000
+        await waitFor(
+            () => {
+                expect(getByText(/Items Unavailable/i)).toBeVisible()
+                expect(
+                    getByText(
+                        /Some items are no longer available online and will be removed from your cart/i
+                    )
+                ).toBeVisible()
+            },
+            {timeout: dialogTimeout}
+        )
 
         const removeBtn = screen.getByRole('button', {
             name: /remove unavailable products/i

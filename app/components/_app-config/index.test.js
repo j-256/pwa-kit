@@ -87,11 +87,12 @@ describe('AppConfig', () => {
         )
         expect(container).toBeDefined()
 
-        // Wait for access token to be saved
-        // Otherwise, the test would end prematurely before our component has finished its business
-        // (for example: commerce-sdk-react Provider needs to finish its useEffect for `auth.ready()`)
+        // Wait for the mocked login to complete before jsdom tears down cookie storage
         await waitFor(() => {
-            expect(window.localStorage.setItem).toHaveBeenCalled()
+            expect(window.localStorage.setItem).toHaveBeenCalledWith(
+                expect.stringContaining('access_token'),
+                registerUserToken
+            )
         })
     })
 
