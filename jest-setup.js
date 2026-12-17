@@ -62,16 +62,11 @@ export const setupMockServer = () => {
             res(
                 ctx.delay(0),
                 ctx.json({
-                    // FYI decoded token has this payload:
-                    // {
-                    // "sub": "cc-slas::zzrf_001::scid:c9c45bfd-0ed3-4aa2-xxxx-40f88962b836::usid:b4865233-de92-4039-xxxx-aa2dfc8c1ea5",
-                    // "name": "John Doe",
-                    // "exp": 2673911261,
-                    // "iat": 2673909461,
-                    // "isb": "uido:ecom::upn:Guest||xxxEmailxxx::uidn:FirstName LastName::gcid:xxxGuestCustomerIdxxx::rcid:xxxRegisteredCustomerIdxxx::chid:xxxSiteIdxxx"
-                    // }
+                    // Use an inert JWT-shaped fixture for clients that decode guest claims
                     access_token:
-                        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjYy1zbGFzOjp6enJmXzAwMTo6c2NpZDpjOWM0NWJmZC0wZWQzLTRhYTIteHh4eC00MGY4ODk2MmI4MzY6OnVzaWQ6YjQ4NjUyMzMtZGU5Mi00MDM5LXh4eHgtYWEyZGZjOGMxZWE1IiwibmFtZSI6IkpvaG4gRG9lIiwiZXhwIjoyNjczOTExMjYxLCJpYXQiOjI2NzM5MDk0NjEsImlzYiI6InVpZG86ZWNvbTo6dXBuOkd1ZXN0fHx4eHhFbWFpbHh4eDo6dWlkbjpGaXJzdE5hbWUgTGFzdE5hbWU6OmdjaWQ6eHh4R3Vlc3RDdXN0b21lcklkeHh4OjpyY2lkOnh4eFJlZ2lzdGVyZWRDdXN0b21lcklkeHh4OjpjaGlkOnh4eFNpdGVJZHh4eCJ9.CQpejPFNav6NLc_csSImVcDxeY8GVzBHblE9lu7RtGM',
+                        [{alg: 'none', typ: 'JWT'}, {sub: 'guest', exp: 2678836101}]
+                            .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+                            .join('.') + '.',
 
                     customer_id: 'customerid',
                     refresh_token: 'testrefeshtoken',
