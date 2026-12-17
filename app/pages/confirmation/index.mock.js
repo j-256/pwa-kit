@@ -37,7 +37,7 @@ export const mockOrder = {
     merchandizeTotalTax: 9.5,
     notes: {},
     orderNo: '00022108',
-    orderToken: 'NyRJRVT5fZ7isnqrgbc3GZPKw82gBBn2YD_sAZISoAk',
+    orderToken: 'mock-order-4',
     orderTotal: 82.56,
     paymentInstruments: [
         {
