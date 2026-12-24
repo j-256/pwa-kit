@@ -314,6 +314,19 @@ describe('ShopperAgent Component', () => {
         expect(screen.queryByTestId('shopper-agent')).toBeNull()
     })
 
+    test.each([
+        ['https://pc-rnd.salesforce-scrt.com/script.js', true],
+        ['https://pc-rnd.salesforce-scrt.com.example.org/script.js', false]
+    ])('validates the script hostname %s', (scriptSourceUrl, trusted) => {
+        render(
+            <ShopperAgent
+                {...defaultProps}
+                commerceAgentConfiguration={{...commerceAgentSettings, scriptSourceUrl}}
+            />
+        )
+        expect(Boolean(screen.queryByTestId('shopper-agent'))).toBe(trusted)
+    })
+
     test('should render with internally constructed domainUrl', () => {
         const props = {
             commerceAgentConfiguration: commerceAgentSettings,
