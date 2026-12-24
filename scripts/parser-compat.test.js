@@ -18,3 +18,13 @@ test('SVG processing preserves case-sensitive attributes and nested paths', () =
     expect(output).toContain('viewBox="0 0 10 10"')
     expect(output).toContain('<g><path d="M0 0" /></g>')
 })
+
+test('jsdom accepts consecutive low surrogates in HTML without throwing', () => {
+    const script = `
+        const {JSDOM} = require('jsdom')
+        const input = String.fromCharCode(0xdc00, 0xdc00)
+        const document = new JSDOM('<p>' + input + '</p>').window.document
+        process.stdout.write(String(document.querySelector('p').textContent.length))
+    `
+    expect(execFileSync(process.execPath, ['-e', script], {encoding: 'utf8'})).toBe('2')
+})
