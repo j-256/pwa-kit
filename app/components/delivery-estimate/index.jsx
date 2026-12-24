@@ -69,7 +69,7 @@ const persistDeliveryDestinationCookie = (siteId, destination) => {
         ...(cookieDomain ? [`Domain=${cookieDomain}`] : []),
         'Path=/',
         `Max-Age=${DELIVERY_DESTINATION_COOKIE_MAX_AGE}`,
-        ...(secure ? ['Secure'] : []),
+        ...(secure || window.location.hostname !== 'localhost' ? ['Secure'] : []),
         `SameSite=${sameSite}`,
         ...(sameSite?.toLowerCase() === 'none' ? ['Partitioned'] : [])
     ]
