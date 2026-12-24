@@ -154,16 +154,18 @@
     "zod": "^4.6.6",
     "cross-spawn@6": "6.0.10",
     "cross-spawn@7": "7.1.2",
-    "terser@5": "5.51.4"
+    "terser@5": "5.51.4",
+    "domutils": "4.1.2",
+    "parse5": "8.1.1"
   },
   "engines": {
-    "node": "^22.9.0 || ^24.0.0",
+    "node": "^22.12.0 || ^24.0.0",
     "npm": "^11.19.0"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^22.9.0 || ^24.0.0",
+      "version": "^22.12.0 || ^24.0.0",
       "onFail": "error"
     }
   },

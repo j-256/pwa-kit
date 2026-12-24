@@ -16,7 +16,7 @@ Developers don't have to worry about the underlying infrastructure, whether they
 
 ## Requirements
 
-- Node 22.9 or later on major 22, or Node 24
+- Node 22.12 or later on major 22, or Node 24
 - npm 11.19
 
 ## Upstream source
