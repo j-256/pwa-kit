@@ -136,13 +136,33 @@ describe('DeliveryEstimate', () => {
 
     afterEach(() => jest.clearAllMocks())
 
+    test('allows an insecure delivery cookie only on local HTTP', async () => {
+        const originalUrl = window.location.href
+        const cookieSetter = jest.spyOn(Document.prototype, 'cookie', 'set')
+        try {
+            global.jsdom.reconfigure({url: 'http://localhost/'})
+            const user = userEvent.setup()
+            renderDeliveryEstimate()
+            await user.type(screen.getByRole('textbox', {name: /zip code/i}), '94105')
+            await user.click(screen.getByRole('button', {name: /calculate delivery estimate/i}))
+            expect(cookieSetter).toHaveBeenCalled()
+            expect(cookieSetter.mock.calls.at(-1)[0]).not.toContain('; Secure;')
+        } finally {
+            cookieSetter.mockRestore()
+            global.jsdom.reconfigure({url: originalUrl})
+        }
+    })
+
     test('submits a valid destination and displays the slowest delivery window', async () => {
+        const cookieSetter = jest.spyOn(Document.prototype, 'cookie', 'set')
         const user = userEvent.setup()
         renderDeliveryEstimate()
 
         expect(screen.queryByRole('textbox', {name: /country code/i})).not.toBeInTheDocument()
         await user.type(screen.getByRole('textbox', {name: /zip code/i}), '94105')
         await user.click(screen.getByRole('button', {name: /calculate delivery estimate/i}))
+        expect(cookieSetter).toHaveBeenCalledWith(expect.stringContaining('; Secure;'))
+        cookieSetter.mockRestore()
 
         await waitFor(() => {
             expect(useDeliveryEstimates).toHaveBeenLastCalledWith(

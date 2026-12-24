@@ -70,7 +70,6 @@ const validateSalesforceDomain = (url) => {
         return (
             hostname.endsWith('.salesforce.com') ||
             hostname.endsWith('.salesforce-scrt.com') ||
-            hostname.endsWith('pc-rnd.salesforce-scrt.com') ||
             hostname.endsWith('.pc-rnd.site.com') ||
             hostname.endsWith('.my.site.com')
         )
