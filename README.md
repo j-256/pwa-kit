@@ -2,6 +2,8 @@
 
 This Salesforce B2C Commerce storefront maintains its own copy of the Retail React App in [`app/`](app/). You can follow a shopper's search from a Business Manager keyword rule to the React page, preview Page Designer content by ID, and configure the shopper login proxy on the server.
 
+[View the storefront with the demo catalog](docs/screenshots/cover.png) · [Reproduce the preview](docs/screenshots/README.md)
+
 ## How keyword redirects work
 
 1. The [B2C search hook](cartridges/int_pwakit_hooks/README.md) adds the merchant's redirect destination to the Shopper API response and preserves the product hits.

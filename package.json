@@ -19,6 +19,7 @@
     "build-translations": "npm run extract-default-translations && npm run compile-translations && npm run compile-translations:pseudo",
     "compile-translations": "node ./scripts/translations/compile-folder.js translations",
     "compile-translations:pseudo": "node ./scripts/translations/compile-pseudo.js translations/en-US.json",
+    "capture:cover": "node scripts/capture-cover.mjs",
     "check-bundle": "node scripts/check-bundle.js",
     "deploy-status": "node scripts/deploy-status.js",
     "extract-default-translations": "node ./scripts/translations/extract-default-messages.js en-US en-GB",
@@ -99,7 +100,8 @@
   "devDependencies": {
     "cross-env": "^10.1.0",
     "dotenv": "^18.0.9",
-    "dotenv-expand": "^1000.0.0"
+    "dotenv-expand": "^1000.0.0",
+    "playwright": "1.66.0"
   },
   "overrides": {
     "glob@7": "$glob",
