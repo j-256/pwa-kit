@@ -55,7 +55,7 @@ const shipToOneAddressLabel = defineMessage({
     id: 'shipping_address.action.ship_to_single_address'
 })
 const deliverToMultipleAddressesLabel = defineMessage({
-    defaultMessage: 'Ship to Multiple Addresses',
+    defaultMessage: 'Ship to multiple addresses',
     id: 'shipping_address.action.ship_to_multiple_addresses'
 })
 
