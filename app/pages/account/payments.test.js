@@ -474,13 +474,12 @@ describe('AccountPayments', () => {
         expect(allCheckboxes).toHaveLength(1)
     })
 
-    test('clicking Make default opens confirmation modal with brand and last4', async () => {
+    test('clicking Set as default opens confirmation modal with brand and last4', async () => {
         mockUseCurrentCustomer.mockReturnValue({data: mockCustomer, isLoading: false, error: null})
 
         const {user} = renderWithProviders(<AccountPayments />)
 
-        // Click first Make default checkbox
-        const checkbox = screen.getAllByRole('checkbox')[0]
+        const checkbox = screen.getAllByRole('checkbox', {name: 'Set as default'})[0]
         await user.click(checkbox)
 
         // Modal shows
