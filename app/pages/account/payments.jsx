@@ -407,7 +407,7 @@ const AccountPayments = () => {
                                             }}
                                         >
                                             <FormattedMessage
-                                                defaultMessage="Make default"
+                                                defaultMessage="Set as default"
                                                 id="account.payments.checkbox.make_default"
                                             />
                                         </Checkbox>

@@ -452,7 +452,7 @@ describe('ShippingAddress', () => {
 
         const editActionButton = screen.getByTestId('edit-action-button')
         expect(editActionButton).toBeInTheDocument()
-        expect(editActionButton).toHaveTextContent('Ship to Multiple Addresses')
+        expect(editActionButton).toHaveTextContent('Ship to multiple addresses')
     })
 
     it('should handle edit button click for single shipping', () => {
@@ -609,7 +609,7 @@ describe('ShippingAddress', () => {
 
             // Should show shipping address selection
             expect(screen.getByTestId('shipping-address-selection')).toBeInTheDocument()
-            // Edit action button (Ship to Multiple Addresses) should not be rendered for single item
+            // Edit action button (Ship to multiple addresses) should not be rendered for single item
             expect(screen.queryByTestId('edit-action-button')).not.toBeInTheDocument()
         })
 
@@ -666,7 +666,7 @@ describe('ShippingAddress', () => {
 
             // Should show shipping address selection
             expect(screen.getByTestId('shipping-address-selection')).toBeInTheDocument()
-            // Edit action button (Ship to Multiple Addresses) should NOT be rendered
+            // Edit action button (Ship to multiple addresses) should NOT be rendered
             // because there's only 1 delivery item (pickup items don't count)
             expect(screen.queryByTestId('edit-action-button')).not.toBeInTheDocument()
         })
@@ -678,7 +678,7 @@ describe('ShippingAddress', () => {
                 setMultishipEnabled(true)
             })
 
-            it('should show "Ship to Multiple Addresses" button when multishipEnabled is true', () => {
+            it('should show "Ship to multiple addresses" button when multishipEnabled is true', () => {
                 // Mock that we're in editing mode with multiple items
                 const editingContext = {
                     ...mockCheckoutContext,
@@ -690,10 +690,10 @@ describe('ShippingAddress', () => {
 
                 const editActionButton = screen.getByTestId('edit-action-button')
                 expect(editActionButton).toBeInTheDocument()
-                expect(editActionButton).toHaveTextContent('Ship to Multiple Addresses')
+                expect(editActionButton).toHaveTextContent('Ship to multiple addresses')
             })
 
-            it('should handle "Ship to Multiple Addresses" button click to toggle multi-shipping', () => {
+            it('should handle "Ship to multiple addresses" button click to toggle multi-shipping', () => {
                 // Mock that we're in editing mode
                 const editingContext = {
                     ...mockCheckoutContext,
@@ -714,7 +714,7 @@ describe('ShippingAddress', () => {
                 setMultishipEnabled(false)
             })
 
-            it('should not show "Ship to Multiple Addresses" button when multishipEnabled is false', () => {
+            it('should not show "Ship to multiple addresses" button when multishipEnabled is false', () => {
                 const editingContext = {
                     ...mockCheckoutContext,
                     step: 3 // SHIPPING_ADDRESS
@@ -738,7 +738,7 @@ describe('ShippingAddress', () => {
 
                 // Should still show shipping address selection
                 expect(screen.getByTestId('shipping-address-selection')).toBeInTheDocument()
-                // But no "Ship to Multiple Addresses" button
+                // But no "Ship to multiple addresses" button
                 expect(screen.queryByTestId('edit-action-button')).not.toBeInTheDocument()
             })
         })

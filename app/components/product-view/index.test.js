@@ -850,6 +850,8 @@ describe('Quantity Management', () => {
             expect(quantityBox).toHaveValue('1')
         })
 
+        expect(screen.getByText('Quantity', {selector: 'label'})).toBeInTheDocument()
+
         // update item quantity
         await user.type(quantityBox, '{backspace}3')
 
