@@ -11,3 +11,7 @@ b0ec289be73b5b843e573067cba697adfdea7b6c:app/pages/login/index.test.js:jwt:338
 40423f20b0ff83501fca38fe9846cd67eeae9759:app/mocks/mock-data.js:generic-api-key:1163
 40423f20b0ff83501fca38fe9846cd67eeae9759:app/mocks/mock-data.js:jwt:9
 40423f20b0ff83501fca38fe9846cd67eeae9759:app/mocks/mock-data.js:jwt:11
+
+# Historical Retail React App login fixtures replaced with synthetic data
+e2899c68c413fd1dbd08e01ed1bea4467ef31413:app/pages/login/index.test.js:jwt:202
+e2899c68c413fd1dbd08e01ed1bea4467ef31413:app/pages/login/index.test.js:jwt:338
